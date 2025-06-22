@@ -4,11 +4,11 @@
     "slug": "tg",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon1.png",
+    "icon":"./assets/icon1.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/estampa2.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
