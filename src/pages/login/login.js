@@ -18,6 +18,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation } from '@react-navigation/native';
 import { useRoute } from '@react-navigation/native';
+import { ToastAndroid } from 'react-native';
 
 export default function Login() {
   const navigation = useNavigation();
@@ -28,7 +29,7 @@ export default function Login() {
 
   useEffect(() => {
     const backAction = () => {
-      navigation.replace('IndexLogin'); // <- troca a tela atual por IndexLogin
+      navigation.replace('IndexLogin');
       return true;
     };
     const backHandler = BackHandler.addEventListener(
@@ -59,6 +60,8 @@ export default function Login() {
   } else {
     alert(data.error || 'Erro no login');
   }
+
+  ToastAndroid.show('Login realizado com sucesso', ToastAndroid.SHORT);
 };
 
   return (
@@ -112,7 +115,7 @@ export default function Login() {
                   keyboardType="phone-pad"
                 />
 
-                <TouchableOpacity>
+                <TouchableOpacity onPress={() => navigation.replace('Esqueceu')}>
                   <Text style={styles.forgotPassword}>Esqueceu a senha?</Text>
                 </TouchableOpacity>
 

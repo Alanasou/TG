@@ -22,7 +22,6 @@ export default function Cadastro() {
   const navigation = useNavigation();
   const route = useRoute();
 
-  // Definindo os estados para os campos do formulário
   const [nome, setNome] = useState('');
   const [cpfCnpj, setCpfCnpj] = useState('');
   const [email, setEmail] = useState('');
@@ -33,9 +32,9 @@ export default function Cadastro() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  // Função de cadastro
+
   const handleCadastro = async () => {
-    // Validação de senhas
+
     if (senha !== confirmarSenha) {
       alert('As senhas não coincidem!');
       return;
@@ -133,8 +132,6 @@ export default function Cadastro() {
                   value={telefone}
                   onChangeText={setTelefone}
                 />
-
-                {/* Campo Senha */}
                 <View style={styles.inputContainer}>
                   <TextInput
                     style={styles.inputWithIcon}
@@ -155,8 +152,6 @@ export default function Cadastro() {
                     />
                   </TouchableOpacity>
                 </View>
-
-                {/* Campo Confirmar Senha */}
                 <View style={styles.inputContainer}>
                   <TextInput
                     style={styles.inputWithIcon}
@@ -257,7 +252,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 10,
-    paddingRight: 40, // espaço para ícone
+    paddingRight: 40,
     fontSize: 14,
   },
   iconEye: {

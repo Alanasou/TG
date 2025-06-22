@@ -3,7 +3,6 @@ const router = express.Router();
 const db = require('../db');
 const bcrypt = require('bcrypt');
 
-// Cadastro
 router.post('/cadastro', async (req, res) => {
   console.log('Recebido cadastro:', req.body);
 
@@ -30,7 +29,6 @@ router.post('/cadastro', async (req, res) => {
   );
 });
 
-// Login
 router.post('/login', (req, res) => {
   const { cpf_cnpj, senha, tipo } = req.body;
 
