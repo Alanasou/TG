@@ -5,15 +5,15 @@ import { Ionicons } from '@expo/vector-icons';
 import MenuStack from './MenuStack'; 
 import Favoritos from '../pages/homeScreen/fav';
 import Principal from "../pages/homeScreen/telaPrincipal";
-import Calendario from '../pages/homeScreen/calendario';
 import Chat from '../pages/homeScreen/chat';
+import CalendarioStack from "./CalendarioStack";
 
 const Tab = createBottomTabNavigator();
 
 export default function TabRoutes() {
   return (
     <Tab.Navigator
-      initialRouteName="Home" // 
+      initialRouteName="Home"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#FF6B6B',
@@ -78,7 +78,7 @@ export default function TabRoutes() {
 
       <Tab.Screen 
         name="Calendário" 
-        component={Calendario}
+        component={CalendarioStack}
         options={{
           tabBarLabel: 'Calendário',
           tabBarIcon: ({ color, size, focused }) => (
