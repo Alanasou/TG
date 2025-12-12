@@ -19,12 +19,15 @@ import { StatusBar } from 'expo-status-bar';
 import { useNavigation } from '@react-navigation/native';
 import { useRoute } from '@react-navigation/native';
 import { ToastAndroid } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '../../services/api';
 
 export default function Login() {
   const navigation = useNavigation();
   const route = useRoute();
-  const [cpfCnpj, setCpfCnpj] = useState('');
+  const [cpf_cnpj, setCpfCnpj] = useState(''); 
   const [senha, setSenha] = useState('');
+  const [loading, setLoading] = useState(false);
   const tipo = route.params?.tipo || 'pessoa_fisica';
 
   useEffect(() => {
@@ -41,28 +44,78 @@ export default function Login() {
   }, []);
 
   const handleLogin = async () => {
-    console.log({ cpfCnpj, senha, tipo });
-  const tipo = route.params?.tipo || 'pessoa_fisica';
+    if (loading) return;
+    
+    console.log({ cpf_cnpj, senha, tipo });
 
-  const response = await fetch('http://192.168.0.103:3000/usuarios/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      cpf_cnpj,
-      senha,
-      tipo
-    }),
+    // Validações básicas
+    if (!cpf_cnpj.trim()) {
+      ToastAndroid.show('Por favor, informe o CPF/CNPJ', ToastAndroid.SHORT);
+      return;
+    }
+
+    if (!senha.trim()) {
+      ToastAndroid.show('Por favor, informe a senha', ToastAndroid.SHORT);
+      return;
+    }
+
+    setLoading(true);
+
+try {
+  const response = await api.post('/usuarios/login', {
+    cpf_cnpj: cpf_cnpj.replace(/\D/g, ''),
+    senha,
+    tipo
   });
 
-  const data = await response.json();
-  if (response.ok) {
-    alert('Login realizado!');
-  } else {
-    alert(data.error || 'Erro no login');
-  }
+  const data = response.data;
+  console.log('Resposta JSON:', data);
 
-  ToastAndroid.show('Login realizado com sucesso', ToastAndroid.SHORT);
-};
+  if (response.status === 200) {
+    ToastAndroid.show('Login realizado com sucesso', ToastAndroid.SHORT);
+
+    await AsyncStorage.setItem('usuario', JSON.stringify(data.usuario));
+    console.log('Usuário salvo no AsyncStorage:', data.usuario);
+
+    navigation.replace('TabRoutes');
+  } else {
+    ToastAndroid.show(data.error || 'Erro no login', ToastAndroid.SHORT);
+  }
+} catch (error) {
+  console.log('Erro completo na requisição:', error);
+
+  if (!error.response) {
+    ToastAndroid.show('Erro de conexão. Verifique sua internet.', ToastAndroid.SHORT);
+  } else {
+    ToastAndroid.show(error.response?.data?.error || 'Erro no servidor.', ToastAndroid.SHORT);
+  }
+} finally {
+  setLoading(false);
+}
+  };
+
+  // Função para formatar CPF/CNPJ
+  const formatCpfCnpj = (text) => {
+    const numbers = text.replace(/\D/g, '');
+    
+    if (numbers.length <= 11) {
+      return numbers
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+    } else {
+      return numbers
+        .replace(/^(\d{2})(\d)/, '$1.$2')
+        .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+        .replace(/\.(\d{3})(\d)/, '.$1/$2')
+        .replace(/(\d{4})(\d)/, '$1-$2');
+    }
+  };
+
+  const handleCpfCnpjChange = (text) => {
+    const formatted = formatCpfCnpj(text);
+    setCpfCnpj(formatted);
+  };
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -97,8 +150,10 @@ export default function Login() {
                   placeholder="CPF ou CNPJ"
                   placeholderTextColor="#999"
                   keyboardType="numeric"
-                  value={cpfCnpj}
-                  onChangeText={setCpfCnpj}
+                  value={cpf_cnpj}
+                  onChangeText={handleCpfCnpjChange}
+                  maxLength={18}
+                  editable={!loading}
                 />
                 <TextInput
                   style={styles.input}
@@ -107,29 +162,31 @@ export default function Login() {
                   secureTextEntry
                   value={senha}
                   onChangeText={setSenha}
+                  editable={!loading}
                 />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Telefone"
-                  placeholderTextColor="#999"
-                  keyboardType="phone-pad"
-                />
+                
 
-                <TouchableOpacity onPress={() => navigation.replace('Esqueceu')}>
+                <TouchableOpacity onPress={() => !loading && navigation.replace('Esqueceu')}>
                   <Text style={styles.forgotPassword}>Esqueceu a senha?</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-                  <Text style={styles.loginButtonText}>Entrar</Text>
+                <TouchableOpacity 
+                  style={[styles.loginButton, loading && styles.loginButtonDisabled]} 
+                  onPress={handleLogin}
+                  disabled={loading}
+                >
+                  <Text style={styles.loginButtonText}>
+                    {loading ? 'Carregando...' : 'Entrar'}
+                  </Text>
                 </TouchableOpacity>
 
                 <Text style={styles.or}>───────────  ou  ───────────</Text>
 
-                <TouchableOpacity style={styles.googleButton}>
+                <TouchableOpacity style={styles.googleButton} disabled={loading}>
                   <Text style={styles.googleButtonText}>Entrar com o Google</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={() => navigation.replace('Cadastro')}>
+                <TouchableOpacity onPress={() => !loading && navigation.replace('Cadastro')}>
                   <Text style={styles.registerText}>Ainda não tem conta? Clique Aqui</Text>
                 </TouchableOpacity>
               </ScrollView>
@@ -207,6 +264,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 15,
   },
+  loginButtonDisabled: {
+    backgroundColor: '#cccccc',
+  },
   loginButtonText: {
     color: '#fff',
     fontSize: 16,
@@ -217,7 +277,7 @@ const styles = StyleSheet.create({
     marginVertical: 10,
   },
   googleButton: {
-    backgroundColor: '#B5E48C',
+    backgroundColor: '#b5e48cff',
     borderRadius: 10,
     paddingVertical: 12,
     width: '100%',

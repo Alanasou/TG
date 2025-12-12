@@ -1,11 +1,9 @@
-
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, Image, ImageBackground, TouchableOpacity } from 'react-native';
 import { BackHandler } from 'react-native';
-
 import { useNavigation } from "@react-navigation/native";
 
-export default function App() {
+export default function IndexLogin() {
     const navigation = useNavigation();
 
   return (
@@ -24,11 +22,17 @@ export default function App() {
 
           <Text style={styles.title}>Escolha seu perfil</Text>
 
-          <TouchableOpacity style={styles.buttonPessoaFisica}onPress={() => navigation.replace('Login', { tipo: 'pessoa_fisica'})}>
+          <TouchableOpacity 
+            style={styles.buttonPessoaFisica}
+            onPress={() => navigation.replace('Cadastro', { tipo: 'pessoa_fisica' })}
+          >
             <Text style={styles.buttonText}>Pessoa Física</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.buttonProfissional}onPress={() => navigation.replace('Login', { tipo: 'profissional'})}>
+          <TouchableOpacity 
+            style={styles.buttonProfissional}
+            onPress={() => navigation.replace('Cadastro', { tipo: 'profissional' })}
+          >
             <Text style={styles.buttonTextProfissional}>Profissional</Text>
           </TouchableOpacity>
 
