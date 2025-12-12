@@ -316,42 +316,7 @@ router.post('/validar-codigo', (req, res) => {
     }
   );
 });
-
-// Buscar códigos pendentes do tutor
-router.get('/tutor/:tutorId/codigos-pendentes', (req, res) => {
-  const { tutorId } = req.params;
-  
-  db.query(
-    `SELECT a.id, a.titulo, a.data_hora, a.codigo_validacao
-     FROM agendamentos a
-     WHERE a.tutor_id = ? AND a.status = 'confirmado' AND a.codigo_validacao IS NOT NULL
-     ORDER BY a.data_hora ASC`,
-    [tutorId],
-    (err, results) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true, agendamentos: results, total_pendentes: results.length });
-    }
-  );
-});
-
-// Buscar códigos gerados pelo petsitter
-router.get('/petsitter/:petsitterId/codigos-gerados', (req, res) => {
-  const { petsitterId } = req.params;
-  
-  db.query(
-    `SELECT a.id, a.titulo, a.data_hora, a.codigo_validacao, u.nome as tutor_nome
-     FROM agendamentos a
-     LEFT JOIN usuarios u ON a.tutor_id = u.id
-     WHERE a.petsitter_id = ? AND a.codigo_validacao IS NOT NULL AND a.status = 'confirmado'
-     ORDER BY a.data_hora DESC`,
-    [petsitterId],
-    (err, results) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true, agendamentos: results, total_gerados: results.length });
-    }
-  );
-});
-
+//era aqui!!!
 // Contar agendamentos ativos do tutor
 router.get('/contador/:tutorId', (req, res) => {
   const { tutorId } = req.params;

@@ -56,10 +56,7 @@ router.delete('/:id', (req, res) => {
     }
   );
 });
-
-// -----------------------------
-// UPLOAD DE FOTO DO PET
-// -----------------------------
+//foto do pet
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');

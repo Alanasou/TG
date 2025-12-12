@@ -124,8 +124,8 @@ router.get('/agendamento/:agendamentoId', (req, res) => {
       }
       
       res.json({ 
-        avaliado: results.length > 0,
-        avaliacao_id: results.length > 0 ? results[0].id : null
+      avaliado: results.length > 0,
+      avaliacao_id: results.length > 0 ? results[0].id : null
       });
     }
   );
@@ -134,7 +134,7 @@ router.get('/agendamento/:agendamentoId', (req, res) => {
 // Função para atualizar a média do petsitter
 async function atualizarMediaPetsitter(petsitter_id) {
   return new Promise((resolve, reject) => {
-    // Calcular nova média
+    // Calcular nova media
     const query = `
       SELECT 
         AVG(a.nota) as media,
@@ -152,13 +152,13 @@ async function atualizarMediaPetsitter(petsitter_id) {
       const media = stats[0].media ? parseFloat(stats[0].media) : 0;
       const total = stats[0].total || 0;
       
-      // Atualizar usuário
+      // Atualizar usuario
       db.query(
         'UPDATE usuarios SET avaliacao_media = ?, total_avaliacoes = ? WHERE id = ?',
         [media, total, petsitter_id],
         (err) => {
-          if (err) return reject(err);
-          resolve({ media, total });
+        if (err) return reject(err);
+        resolve({ media, total });
         }
       );
     });

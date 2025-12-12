@@ -147,7 +147,7 @@ router.delete('/:usuarioId', (req, res) => {
         return res.status(401).json({ error: 'Senha incorreta' });
       }
 
-      // Excluir usuário (o CASCADE vai excluir as configurações também)
+      // Excluir usurio (o CASCADE vai excluir as configurações também)
       db.query('DELETE FROM usuarios WHERE id = ?', [usuarioId], (err, results) => {
         if (err) {
           return res.status(500).json({ error: err.message });

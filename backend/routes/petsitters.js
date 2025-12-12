@@ -1,10 +1,9 @@
-// routes/petsitters.js - VERSÃO CORRIGIDA
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
 // GET /api/petsitters/ - Busca todos os petsitters
-router.get('/', (req, res) => { // <- REMOVA O async, use callback
+router.get('/', (req, res) => {
   try {
     console.log('Buscando petsitters...');
     
@@ -30,7 +29,6 @@ router.get('/', (req, res) => { // <- REMOVA O async, use callback
       ORDER BY created_at DESC
     `;
 
-    // CORREÇÃO: Use db.query() com callback, não db.execute()
     db.query(query, (err, results) => {
       if (err) {
         console.error('Erro na query:', err);
@@ -70,7 +68,7 @@ router.get('/', (req, res) => { // <- REMOVA O async, use callback
 });
 
 // GET /api/petsitters/:id - Busca um petsitter específico
-router.get('/:id', (req, res) => { // <- REMOVA O async também aqui
+router.get('/:id', (req, res) => { 
   try {
     const { id } = req.params;
     
@@ -79,7 +77,6 @@ router.get('/:id', (req, res) => { // <- REMOVA O async também aqui
       WHERE id = ? AND tipo = 'profissional' AND ativo = 1
     `;
     
-    // CORREÇÃO: Use db.query() com callback
     db.query(query, [id], (err, results) => {
       if (err) {
         console.error('Erro na query:', err);

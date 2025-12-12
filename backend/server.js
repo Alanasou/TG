@@ -74,7 +74,7 @@ app.get('/api/usuarios/:id/completo', (req, res) => {
   });
 });
 
-// Rota para upload de foto de usuário (para resolver erro 404)
+// Rota para upload de foto de usuário 
 const multer = require('multer');
 const fs = require('fs');
 

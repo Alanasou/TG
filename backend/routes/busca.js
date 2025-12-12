@@ -48,7 +48,7 @@ router.get('/busca', (req, res) => {
     const searchTerm = `%${q}%`;
     const searchTermComVirgula = `%${q},%`;
     
-    console.log('📊 Executando busca melhorada...');
+    console.log('Executando busca melhorada...');
     
     db.query(query, [
       searchTerm,

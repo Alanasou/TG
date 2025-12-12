@@ -111,7 +111,7 @@ router.post('/cadastro', async (req, res) => {
                   }
                 );
               } else {
-                // Commit para pessoa física
+                // Commit para pessoa fisica
                 db.commit((err) => {
                   if (err) {
                     return db.rollback(() => {
@@ -193,7 +193,7 @@ router.post('/login', async (req, res) => {
 
               const categorias = categoriasResults.map(row => row.categoria);
               
-              // Remover senha do objeto de retorno
+              // Remover senha do objeto de retrno
               const { senha: _, ...usuarioSemSenha } = usuario;
               
               res.status(200).json({ 
@@ -293,7 +293,7 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// Atualizar dados privados
+// Atualizar dads privados
 router.put('/:id/privado', async (req, res) => {
   try {
     const { id } = req.params;
@@ -572,7 +572,7 @@ router.post('/esqueci-senha', async (req, res) => {
               return res.status(500).json({ error: 'Erro ao gerar código' });
             }
 
-            // Em produção, enviar SMS aqui
+            // Em produção enviar msg aqui
             console.log(`Código de verificação para ${usuario.nome}: ${codigo}`);
             
             res.json({ 
@@ -590,7 +590,7 @@ router.post('/esqueci-senha', async (req, res) => {
   }
 });
 
-// Verificar código
+// Verificar codigo
 router.post('/verificar-codigo', async (req, res) => {
   try {
     const { usuario_id, codigo } = req.body;

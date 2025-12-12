@@ -106,14 +106,14 @@ router.post('/enviar-mensagem', async (req, res) => {
       return res.status(400).json({ error: 'Dados incompletos' });
     }
 
-    // 1. Buscar ou criar conversa automaticamente
+    // Buscar ou criar conversa automaticamente
     const conversa = await buscarOuCriarConversa(remetente_id, destinatario_id);
     
     if (!conversa) {
       return res.status(500).json({ error: 'Erro ao criar/find conversa' });
     }
 
-    // 2. Inserir mensagem
+    //Inserir mensagem
     const insertMensagemQuery = `
       INSERT INTO mensagens (conversa_id, remetente_id, mensagem) 
       VALUES (?, ?, ?)
@@ -125,7 +125,7 @@ router.post('/enviar-mensagem', async (req, res) => {
         return res.status(500).json({ error: 'Erro interno do servidor' });
       }
 
-      // 3. Buscar mensagem criada com dados completos
+      //Buscar mensagem criada com dados completos
       const selectQuery = `
         SELECT 
           m.id,
@@ -148,7 +148,7 @@ router.post('/enviar-mensagem', async (req, res) => {
 
         res.status(201).json({
           message: 'Mensagem enviada com sucesso',
-          mensagem: messageResults[0],
+        mensagem: messageResults[0],
           conversa_id: conversa.id
         });
       });
@@ -193,7 +193,7 @@ router.get('/usuarios/:usuarioAtualId', async (req, res) => {
   }
 });
 
-// GET /api/chat/debug - Rota de diagnóstico
+// GET /api/chat/debug - Rota de diagnstico
 router.get('/debug', async (req, res) => {
   try {
     // Contar usuários
@@ -251,7 +251,7 @@ router.get('/verificar-conversa/:usuario1Id/:usuario2Id', async (req, res) => {
   }
 });
 
-// FUNÇÃO AUXILIAR: Buscar ou criar conversa automaticamente
+// FUNÇÃO AUXILIAR: Buscar ou criar conversa
 function buscarOuCriarConversa(usuario1Id, usuario2Id) {
   return new Promise((resolve, reject) => {
     // Sempre ordenar os IDs para evitar duplicatas
@@ -272,7 +272,7 @@ function buscarOuCriarConversa(usuario1Id, usuario2Id) {
         // Conversa já existe
         resolve({ id: results[0].id, nova: false });
       } else {
-        // Criar nova conversa
+        // Cria nova conversa
         const insertQuery = `
           INSERT INTO conversas (usuario1_id, usuario2_id) 
           VALUES (?, ?)
