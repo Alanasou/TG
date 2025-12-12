@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '../../services/api';
 
 export default function Configuracoes({ navigation }) {
   const [usuario, setUsuario] = useState(null);
@@ -43,9 +44,9 @@ export default function Configuracoes({ navigation }) {
 
   const carregarConfiguracoes = async (usuarioId) => {
     try {
-      const response = await fetch(`http://192.168.0.103:3000/api/configuracoes/${usuarioId}`);
-      if (response.ok) {
-        const data = await response.json();
+      const response = await api.post(`/configuracoes/${usuarioId}`);
+      if (response.status !== 200) {
+        const data = response.data;
         setNotifications(data.notificacoes_push);
         setPromoNotifications(data.promocoes_ofertas);
       } else {
@@ -62,18 +63,14 @@ export default function Configuracoes({ navigation }) {
     try {
       if (!usuario) return;
 
-      const response = await fetch(`http://192.168.0.103:3000/api/configuracoes/${usuario.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await api.post(`/configuracoes/${usuario.id}`, {
           notificacoes_push: notifications,
           promocoes_ofertas: promoNotifications
-        }),
       });
 
-      const data = await response.json();
+      const data = response.data;
 
-      if (response.ok) {
+      if (response.status !== 200) {
         Alert.alert('Sucesso', 'Configurações salvas com sucesso!');
       } else {
         Alert.alert('Erro', data.error || 'Erro ao salvar configurações');
@@ -100,19 +97,15 @@ export default function Configuracoes({ navigation }) {
     }
 
     try {
-      const response = await fetch(`http://192.168.0.103:3000/api/configuracoes/${usuario.id}/alterar-senha`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await api.post(`/configuracoes/${usuario.id}/alterar-senha`, {
           senha_atual: senhaAtual,
           nova_senha: novaSenha,
           confirmar_senha: confirmarSenha
-        }),
       });
 
-      const data = await response.json();
+      const data = response.data;
 
-      if (response.ok) {
+      if (response.status !== 200) {
         Alert.alert('Sucesso', 'Senha alterada com sucesso!');
         setSenhaAtual('');
         setNovaSenha('');
@@ -132,15 +125,13 @@ export default function Configuracoes({ navigation }) {
     }
 
     try {
-      const response = await fetch(`http://192.168.0.103:3000/api/configuracoes/${usuario.id}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ senha: deletePassword }),
+      const response = await api.post(`/configuracoes/${usuario.id}`, {
+        data: { senha: deletePassword },
       });
 
-      const data = await response.json();
+      const data = response.data;
 
-      if (response.ok) {
+      if (response.status !== 200) {
         Alert.alert('Conta Excluída', 'Sua conta foi excluída com sucesso', [
           {
             text: 'OK',

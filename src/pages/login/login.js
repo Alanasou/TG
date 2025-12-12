@@ -20,6 +20,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useRoute } from '@react-navigation/native';
 import { ToastAndroid } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '../../services/api';
 
 export default function Login() {
   const navigation = useNavigation();
@@ -60,63 +61,37 @@ export default function Login() {
 
     setLoading(true);
 
-    try {
-      console.log('Fazendo requisição para o backend...');
-      
-      const response = await fetch('http://192.168.0.103:3000/api/usuarios/login', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({
-          cpf_cnpj: cpf_cnpj.replace(/\D/g, ''),
-          senha: senha,
-          tipo: tipo
-        }),
-      });
+try {
+  const response = await api.post('/usuarios/login', {
+    cpf_cnpj: cpf_cnpj.replace(/\D/g, ''),
+    senha,
+    tipo
+  });
 
-      console.log('Status da resposta:', response.status);
-      console.log('Headers:', response.headers);
+  const data = response.data;
+  console.log('Resposta JSON:', data);
 
-      // Verificar o tipo de conteúdo da resposta
-      const contentType = response.headers.get('content-type');
-      console.log('Content-Type:', contentType);
+  if (response.status === 200) {
+    ToastAndroid.show('Login realizado com sucesso', ToastAndroid.SHORT);
 
-      if (!contentType || !contentType.includes('application/json')) {
-        const textResponse = await response.text();
-        console.log('Resposta não-JSON:', textResponse.substring(0, 200));
-        throw new Error('O servidor retornou uma resposta inválida');
-      }
+    await AsyncStorage.setItem('usuario', JSON.stringify(data.usuario));
+    console.log('Usuário salvo no AsyncStorage:', data.usuario);
 
-      const data = await response.json();
-      console.log('Resposta JSON:', data);
-      
-      if (response.ok) {
-        ToastAndroid.show('Login realizado com sucesso', ToastAndroid.SHORT);
-        
-        // SALVAR USUÁRIO NO ASYNC STORAGE
-        await AsyncStorage.setItem('usuario', JSON.stringify(data.usuario));
-        console.log('Usuário salvo no AsyncStorage:', data.usuario);
-        
-        navigation.replace('TabRoutes');
-      } else {
-        ToastAndroid.show(data.error || 'Erro no login', ToastAndroid.SHORT);
-      }
+    navigation.replace('TabRoutes');
+  } else {
+    ToastAndroid.show(data.error || 'Erro no login', ToastAndroid.SHORT);
+  }
+} catch (error) {
+  console.log('Erro completo na requisição:', error);
 
-    } catch (error) {
-      console.log('Erro completo na requisição:', error);
-      
-      if (error.message.includes('JSON Parse error')) {
-        ToastAndroid.show('Erro no servidor. Tente novamente.', ToastAndroid.SHORT);
-      } else if (error.message.includes('Network request failed')) {
-        ToastAndroid.show('Erro de conexão. Verifique sua internet.', ToastAndroid.SHORT);
-      } else {
-        ToastAndroid.show('Erro: ' + error.message, ToastAndroid.SHORT);
-      }
-    } finally {
-      setLoading(false);
-    }
+  if (!error.response) {
+    ToastAndroid.show('Erro de conexão. Verifique sua internet.', ToastAndroid.SHORT);
+  } else {
+    ToastAndroid.show(error.response?.data?.error || 'Erro no servidor.', ToastAndroid.SHORT);
+  }
+} finally {
+  setLoading(false);
+}
   };
 
   // Função para formatar CPF/CNPJ

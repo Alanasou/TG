@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '../../services/api';
 
 // Tela de Lista de Conversas
 function ConversasList({ onSelectConversa, onNovaConversa }) {
@@ -51,10 +52,10 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
 
   const carregarConversas = async (usuarioId) => {
     try {
-      const response = await fetch(`http://192.168.0.103:3000/api/chat/conversas/${usuarioId}`);
-      const data = await response.json();
+      const response = await api.post(`/chat/conversas/${usuarioId}`);
+      const data = response.data;
       
-      if (response.ok) {
+      if (response.status !== 200) {
         setConversas(data);
       } else {
         console.error('Erro ao carregar conversas:', data.error);
@@ -182,15 +183,15 @@ const carregarUsuarios = async () => {
 
       console.log('Buscando usuários para ID:', usuarioObj.id);
 
-      const response = await fetch(`http://192.168.0.103:3000/api/chat/usuarios/${usuarioObj.id}`);
+      const response = await api.post(`/chat/usuarios/${usuarioObj.id}`);
       
       console.log('Status da resposta:', response.status);
       
-      const data = await response.json();
+      const data = response.data;
       
       console.log('Dados recebidos:', data);
       
-      if (response.ok) {
+      if (response.status !== 200) {
         if (data.length === 0) {
           console.log('Nenhum usuário encontrado no banco');
           Alert.alert(
@@ -218,12 +219,12 @@ const carregarUsuarios = async () => {
   const handleSelectUsuario = async (usuario) => {
     try {
       // Verificar se já existe conversa
-      const response = await fetch(
-        `http://192.168.0.103:3000/api/chat/verificar-conversa/${usuarioAtual.id}/${usuario.id}`
+      const response = await api.post(
+        `/chat/verificar-conversa/${usuarioAtual.id}/${usuario.id}`
       );
-      const data = await response.json();
+      const data = response.data;
 
-      if (response.ok) {
+      if (response.status !== 200) {
         onSelectUsuario({
           conversa_id: data.existe ? data.conversa_id : null,
           outro_usuario_id: usuario.id,
@@ -332,10 +333,10 @@ function ChatScreen({ conversa, onBack }) {
       
       // Se não tem conversa_id ainda, verificar se foi criada
       if (!conversaId && conversa.outro_usuario_id) {
-        const response = await fetch(
-          `http://192.168.0.103:3000/api/chat/verificar-conversa/${usuarioId}/${conversa.outro_usuario_id}`
+        const response = await api.post(
+          `/chat/verificar-conversa/${usuarioId}/${conversa.outro_usuario_id}`
         );
-        const data = await response.json();
+        const data = response.data;
         
         if (data.existe) {
           conversaId = data.conversa_id;
@@ -345,12 +346,12 @@ function ChatScreen({ conversa, onBack }) {
       }
 
       if (conversaId) {
-        const response = await fetch(
-          `http://192.168.0.103:3000/api/chat/mensagens/${conversaId}?usuarioAtualId=${usuarioId}`
+        const response = await api.post(
+          `/chat/mensagens/${conversaId}?usuarioAtualId=${usuarioId}`
         );
-        const data = await response.json();
+        const data = response.data;
         
-        if (response.ok) {
+        if (response.status !== 200) {
           setMensagens(data);
           if (data.length > 0) {
             setTimeout(() => {
@@ -372,19 +373,15 @@ function ChatScreen({ conversa, onBack }) {
     setEnviando(true);
 
     try {
-      const response = await fetch('http://192.168.0.103:3000/api/chat/enviar-mensagem', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await fetch('/chat/enviar-mensagem', {
           remetente_id: usuarioAtual.id,
           destinatario_id: conversa.outro_usuario_id,
           mensagem: inputText.trim()
-        }),
       });
 
-      const data = await response.json();
+      const data = response.data;
 
-      if (response.ok) {
+      if (response.status !== 200) {
         setMensagens(prev => [...prev, data.mensagem]);
         setInputText('');
         

@@ -42,11 +42,8 @@ export default function Busca() {
       setError('');
       Keyboard.dismiss();
 
-      console.log(`Buscando: "${term}"`);
-      
       const response = await api.get(`/busca?q=${encodeURIComponent(term)}`);
       
-      console.log(`Resultados encontrados: ${response.data.length}`);
       setResults(response.data);
       
     } catch (error) {
@@ -58,10 +55,11 @@ export default function Busca() {
     }
   };
 
+  // FUNÇÃO CORRIGIDA: Navegar para perfil privado do petsitter
   const renderPetsitter = ({ item }) => (
     <TouchableOpacity 
       style={styles.petsitterCard}
-      onPress={() => navigation.navigate('PerfilPetsitter', { petsitter: item })}
+      onPress={() => navigation.navigate('PetsitterProfile', { petsitterId: item.id })}
     >
       <View style={styles.petsitterHeader}>
         {item.foto ? (
@@ -77,8 +75,8 @@ export default function Busca() {
           
           <View style={styles.ratingContainer}>
             <Ionicons name="star" size={16} color="#FFD700" />
-            <Text style={styles.rating}>{item.rating.toFixed(1)}</Text>
-            <Text style={styles.reviews}>({item.reviews_count} reviews)</Text>
+            <Text style={styles.rating}>{item.rating?.toFixed(1) || 4.5}</Text>
+            <Text style={styles.reviews}>({item.reviews_count || 0} reviews)</Text>
           </View>
           
           {item.servicos && (
@@ -96,7 +94,7 @@ export default function Busca() {
       )}
 
       <View style={styles.cardFooter}>
-        <Text style={styles.price}>R$ {item.preco_medio}/diária</Text>
+        <Text style={styles.price}>R$ {item.preco_medio || 45}/diária</Text>
         <TouchableOpacity 
           style={styles.contactButton}
           onPress={() => navigation.navigate('Chat', { petsitter: item })}
@@ -109,7 +107,6 @@ export default function Busca() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header com campo de busca */}
       <View style={styles.header}>
         <TouchableOpacity 
           style={styles.backButton}
@@ -146,7 +143,6 @@ export default function Busca() {
         </TouchableOpacity>
       </View>
 
-      {/* Resultados */}
       <View style={styles.content}>
         {loading ? (
           <View style={styles.center}>
@@ -200,10 +196,7 @@ export default function Busca() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FEFAF6',
-  },
+  container: { flex: 1, backgroundColor: '#FEFAF6' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -213,10 +206,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8E8E8',
     backgroundColor: '#FFF',
   },
-  backButton: {
-    padding: 8,
-    marginRight: 8,
-  },
+  backButton: { padding: 8, marginRight: 8 },
   searchContainer: {
     flex: 1,
     flexDirection: 'row',
@@ -239,69 +229,28 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 12,
   },
-  content: {
-    flex: 1,
-    padding: 16,
-  },
+  content: { flex: 1, padding: 16 },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
-  loadingText: {
-    marginTop: 12,
-    color: '#666',
-    fontSize: 16,
-  },
-  errorText: {
-    color: '#FF6B6B',
-    textAlign: 'center',
-    marginBottom: 16,
-    fontSize: 16,
-  },
-  retryButton: {
-    backgroundColor: '#FF6B6B',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  retryText: {
-    color: '#FFF',
-    fontWeight: '600',
-  },
-  noResultsTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#666',
-    marginTop: 16,
-    textAlign: 'center',
-  },
-  noResultsText: {
-    fontSize: 14,
-    color: '#999',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  resultsCount: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 16,
-    fontWeight: '500',
-  },
-  listContent: {
-    paddingBottom: 20,
-  },
+  loadingText: { marginTop: 12, color: '#666', fontSize: 16 },
+  errorText: { color: '#FF6B6B', textAlign: 'center', marginBottom: 16, fontSize: 16 },
+  retryButton: { backgroundColor: '#FF6B6B', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
+  retryText: { color: '#FFF', fontWeight: '600' },
+  noResultsTitle: { fontSize: 18, fontWeight: '600', color: '#666', marginTop: 16, textAlign: 'center' },
+  noResultsText: { fontSize: 14, color: '#999', textAlign: 'center', marginTop: 8 },
+  resultsCount: { fontSize: 14, color: '#666', marginBottom: 16, fontWeight: '500' },
+  listContent: { paddingBottom: 20 },
   petsitterCard: {
     backgroundColor: '#FFF',
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
     shadowColor: '#1E1E1E',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
@@ -313,12 +262,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    marginRight: 12,
-  },
+  avatar: { width: 60, height: 60, borderRadius: 30, marginRight: 12 },
   avatarPlaceholder: {
     width: 60,
     height: 60,
@@ -330,61 +274,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#FFC9A9',
   },
-  petsitterInfo: {
-    flex: 1,
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1E1E1E',
-    marginBottom: 4,
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  rating: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 4,
-    marginRight: 8,
-    color: '#1E1E1E',
-  },
-  reviews: {
-    fontSize: 12,
-    color: '#666',
-  },
-  services: {
-    fontSize: 14,
-    color: '#666',
-    fontStyle: 'italic',
-  },
-  description: {
-    fontSize: 14,
-    color: '#666',
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  price: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1E1E1E',
-  },
-  contactButton: {
-    backgroundColor: '#FF6B6B',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  contactButtonText: {
-    color: '#FFF',
-    fontWeight: '600',
-    fontSize: 14,
-  },
+  petsitterInfo: { flex: 1 },
+  name: { fontSize: 18, fontWeight: '700', color: '#1E1E1E', marginBottom: 4 },
+  ratingContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+  rating: { fontSize: 14, fontWeight: '600', marginLeft: 4, marginRight: 8, color: '#1E1E1E' },
+  reviews: { fontSize: 12, color: '#666' },
+  services: { fontSize: 14, color: '#666', fontStyle: 'italic' },
+  description: { fontSize: 14, color: '#666', lineHeight: 20, marginBottom: 12 },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  price: { fontSize: 16, fontWeight: 'bold', color: '#1E1E1E' },
+  contactButton: { backgroundColor: '#FF6B6B', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 },
+  contactButtonText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
 });

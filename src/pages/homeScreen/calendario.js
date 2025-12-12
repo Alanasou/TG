@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,10 +7,13 @@ import {
   TouchableOpacity,
   Modal,
   Alert,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '../../services/api';
 
 // Configuração do calendário em português
 LocaleConfig.locales['pt'] = {
@@ -34,33 +37,25 @@ export default function Calendario() {
   const navigation = useNavigation();
   const [selectedDate, setSelectedDate] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [appointments, setAppointments] = useState({});
+  
+  // Estado para novo agendamento
   const [newAppointment, setNewAppointment] = useState({
-    title: '',
-    time: '',
-    petSitter: '',
-    service: '',
-    notes: ''
+    tutor_id: '',
+    petsitter_id: '',
+    titulo: '',
+    data_hora: '',
+    duracao: 60,
+    observacoes: '',
+    valor: '',
+    time: ''
   });
 
-  // Serviços disponíveis
-  const services = [
-    'Passeio',
-    'Hospedagem',
-    'Creche',
-    'Banho & Tosa',
-    'Veterinário',
-    'Medicação'
-  ];
-
-  // Petsitters disponíveis
-  const petSitters = [
-    'Ana PetLover',
-    'Lucas CuidaBem',
-    'Clara Amiga dos Pets',
-    'Dr. Pedro Vet',
-    'Mariana Banho&Tosa'
-  ];
+  // Dados disponíveis
+  const [usuario, setUsuario] = useState(null);
+  const [petsitters, setPetsitters] = useState([]);
 
   // Horários disponíveis
   const timeSlots = [
@@ -68,51 +63,291 @@ export default function Calendario() {
     '15:00', '16:00', '17:00', '18:00'
   ];
 
-  const handleDayPress = (day) => {
-    setSelectedDate(day.dateString);
-    setShowModal(true);
-    setNewAppointment({
-      title: '',
-      time: '',
-      petSitter: '',
-      service: '',
-      notes: ''
+  // Status disponíveis para alteração
+  const statusOptions = [
+    { value: 'agendado', label: 'Agendado', color: '#FFC9A9' },
+    { value: 'confirmado', label: 'Confirmado', color: '#A9D6FF' },
+    { value: 'em_andamento', label: 'Em Andamento', color: '#4A90E2' },
+    { value: 'concluido', label: 'Concluído', color: '#B5E48C' },
+    { value: 'cancelado', label: 'Cancelado', color: '#FF6B6B' },
+  ];
+
+  useEffect(() => {
+    carregarUsuarioEDados();
+  }, []);
+
+  const carregarUsuarioEDados = async () => {
+    try {
+      const usuarioSalvo = await AsyncStorage.getItem('usuario');
+      if (usuarioSalvo) {
+        const usuarioObj = JSON.parse(usuarioSalvo);
+        setUsuario(usuarioObj);
+        await carregarPetsitters();
+        await carregarAgendamentos(usuarioObj.id);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar dados:', error);
+    }
+  };
+
+  const carregarPetsitters = async () => {
+    try {
+      const response = await api.get('/petsitters');
+      const data = response.data || [];
+      
+      const formattedPetsitters = data.map(sitter => ({
+        id: sitter.id || sitter.usuario_id,
+        name: sitter.nome || sitter.name || 'Nome não disponível',
+        ...sitter
+      }));
+      
+      setPetsitters(formattedPetsitters);
+    } catch (error) {
+      console.error('Erro ao carregar petsitters:', error);
+      Alert.alert('Erro', 'Não foi possível carregar os petsitters');
+      setPetsitters([]);
+    }
+  };
+
+  const carregarAgendamentos = async (usuarioId) => {
+    try {
+      const response = await api.get(`/agendamentos/usuario/${usuarioId}`);
+      const agendamentos = response.data || [];
+      
+      const agendamentosFormatados = {};
+      agendamentos.forEach(agendamento => {
+        if (agendamento.data_hora) {
+          const dateObj = new Date(agendamento.data_hora);
+          const adjustedDate = new Date(dateObj.getTime() + dateObj.getTimezoneOffset() * 60000);
+          const data = adjustedDate.toISOString().split('T')[0];
+          
+          if (data) {
+            if (!agendamentosFormatados[data]) {
+              agendamentosFormatados[data] = {
+                marked: true,
+                dots: [{
+                  key: 'agendamento',
+                  color: '#FF6B6B',
+                  selectedDotColor: '#FF6B6B'
+                }],
+                appointments: []
+              };
+            }
+            
+            let time = '';
+            if (agendamento.data_hora && agendamento.data_hora.includes('T')) {
+              const date = new Date(agendamento.data_hora);
+              time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            } else if (agendamento.data_hora && agendamento.data_hora.includes(' ')) {
+              time = agendamento.data_hora.split(' ')[1].substring(0, 5);
+            }
+            
+            agendamentosFormatados[data].appointments.push({
+              ...agendamento,
+              id: agendamento.id ? agendamento.id.toString() : Date.now().toString(),
+              date: data,
+              time: time,
+              completed: agendamento.status === 'concluido'
+            });
+          }
+        }
+      });
+      
+      setAppointments(agendamentosFormatados);
+    } catch (error) {
+      console.error('Erro ao carregar agendamentos:', error);
+      Alert.alert('Erro', 'Não foi possível carregar os agendamentos');
+    }
+  };
+
+  // FUNÇÃO: Navegação para tela de avaliação
+  const handleAvaliarAgendamento = (agendamento) => {
+    console.log('Navegando para avaliação:', agendamento);
+    
+    if (!agendamento || !agendamento.id) {
+      Alert.alert('Erro', 'Agendamento inválido');
+      return;
+    }
+
+    // Navega dentro do CalendarioStack
+    navigation.navigate('AvaliacaoScreen', {
+      agendamento: {
+        id: agendamento.id,
+        petsitter_id: agendamento.petsitter_id,
+        petsitter_nome: agendamento.petsitter_nome,
+        titulo: agendamento.titulo,
+        data_hora: agendamento.data_hora,
+        valor: agendamento.valor
+      }
     });
   };
 
-  const handleAddAppointment = () => {
-    if (!newAppointment.title || !newAppointment.time || !newAppointment.petSitter || !newAppointment.service) {
+  // FUNÇÃO: Abrir modal para alterar status
+  const handleAlterarStatus = (agendamento) => {
+    setSelectedAppointment(agendamento);
+    setShowStatusModal(true);
+  };
+
+  // FUNÇÃO: Atualizar status do agendamento
+  const handleAtualizarStatus = async (novoStatus) => {
+    if (!selectedAppointment || !selectedAppointment.id) {
+      Alert.alert('Erro', 'Agendamento inválido');
+      return;
+    }
+
+    try {
+      // Atualizar no backend
+      const response = await api.put(`/agendamentos/${selectedAppointment.id}/status`, {
+        status: novoStatus
+      });
+
+      if (response.data) {
+        Alert.alert('Sucesso', 'Status atualizado com sucesso!');
+        setShowStatusModal(false);
+        
+        // Atualizar localmente
+        setAppointments(prev => {
+          const updatedAppointments = { ...prev };
+          
+          Object.keys(updatedAppointments).forEach(date => {
+            updatedAppointments[date].appointments = updatedAppointments[date].appointments.map(app => {
+              if (app.id === selectedAppointment.id) {
+                return { ...app, status: novoStatus };
+              }
+              return app;
+            });
+          });
+          
+          return updatedAppointments;
+        });
+        
+        // Recarregar dados
+        if (usuario) {
+          await carregarAgendamentos(usuario.id);
+        }
+      }
+    } catch (error) {
+      console.error('Erro ao atualizar status:', error);
+      Alert.alert('Erro', 'Não foi possível atualizar o status');
+    }
+  };
+
+  const handleDayPress = (day) => {
+    setSelectedDate(day.dateString);
+    setShowModal(true);
+    // Reset com estrutura atualizada
+    setNewAppointment({
+      tutor_id: '',
+      petsitter_id: '',
+      titulo: '',
+      data_hora: '',
+      duracao: 60,
+      observacoes: '',
+      valor: '',
+      time: ''
+    });
+  };
+
+  const formatarValor = (valor) => {
+    let valorFormatado = valor.replace(/[^\d,]/g, '');
+    
+    const partes = valorFormatado.split(',');
+    if (partes.length > 2) {
+      valorFormatado = partes[0] + ',' + partes.slice(1).join('');
+    }
+    
+    if (partes.length === 2 && partes[1].length > 2) {
+      valorFormatado = partes[0] + ',' + partes[1].substring(0, 2);
+    }
+    
+    return valorFormatado;
+  };
+
+  const converterValorParaNumero = (valorString) => {
+    if (!valorString) return 0;
+    const valorLimpo = valorString.replace(',', '.');
+    return parseFloat(valorLimpo) || 0;
+  };
+
+  const handleAddAppointment = async () => {
+    if (!usuario) {
+      Alert.alert('Erro', 'Usuário não identificado');
+      return;
+    }
+
+    if (usuario.tipo !== 'pessoa_fisica') {
+      Alert.alert('Erro', 'Apenas tutores podem criar agendamentos');
+      return;
+    }
+
+    // Validações
+    if (!newAppointment.titulo || !newAppointment.petsitter_id) {
       Alert.alert('Atenção', 'Preencha todos os campos obrigatórios');
       return;
     }
 
-    const appointmentKey = `${selectedDate}-${newAppointment.time}`;
-    const appointmentData = {
-      ...newAppointment,
-      id: appointmentKey,
-      date: selectedDate,
-      completed: false
-    };
+    if (!newAppointment.time) {
+      Alert.alert('Atenção', 'Selecione um horário');
+      return;
+    }
 
-    setAppointments(prev => ({
-      ...prev,
-      [selectedDate]: {
-        ...prev[selectedDate],
-        marked: true,
-        dots: [{
-          key: appointmentKey,
-          color: '#FF6B6B',
-          selectedDotColor: '#FF6B6B'
-        }],
-        appointments: [...(prev[selectedDate]?.appointments || []), appointmentData]
+    if (!newAppointment.valor) {
+      Alert.alert('Atenção', 'Informe o valor');
+      return;
+    }
+
+    // Formatar data e hora no formato MySQL (YYYY-MM-DD HH:MM:SS)
+    const [horas, minutos] = newAppointment.time.split(':');
+    
+    // Criar data no formato correto
+    const dataHoraMySQL = `${selectedDate} ${horas}:${minutos}:00`;
+    
+    try {
+      // Dados para enviar - usando formato MySQL diretamente
+      const dadosParaEnviar = {
+        tutor_id: usuario.id,
+        petsitter_id: newAppointment.petsitter_id,
+        titulo: newAppointment.titulo,
+        data_hora: dataHoraMySQL, // Formato MySQL: YYYY-MM-DD HH:MM:SS
+        duracao: newAppointment.duracao || 60,
+        observacoes: newAppointment.observacoes || '',
+        valor: converterValorParaNumero(newAppointment.valor)
+      };
+
+      const response = await api.post('/agendamentos', dadosParaEnviar);
+
+      if (response.data) {
+        Alert.alert('Sucesso', 'Agendamento criado com sucesso!');
+        setShowModal(false);
+        // Reset do formulário
+        setNewAppointment({
+          tutor_id: '',
+          petsitter_id: '',
+          titulo: '',
+          data_hora: '',
+          duracao: 60,
+          observacoes: '',
+          valor: '',
+          time: ''
+        });
+        
+        await carregarAgendamentos(usuario.id);
       }
-    }));
-
-    Alert.alert('Sucesso', 'Agendamento adicionado com sucesso!');
-    setShowModal(false);
+    } catch (error) {
+      console.error('Erro ao criar agendamento:', error);
+      Alert.alert(
+        'Erro', 
+        error.response?.data?.error || error.message || 'Erro ao criar agendamento'
+      );
+    }
   };
 
-  const handleDeleteAppointment = (date, appointmentId) => {
+  const handleDeleteAppointment = async (date, appointmentId) => {
+    if (!usuario || !appointmentId) {
+      Alert.alert('Erro', 'Dados inválidos para exclusão');
+      return;
+    }
+
     Alert.alert(
       'Cancelar Agendamento',
       'Tem certeza que deseja cancelar este agendamento?',
@@ -121,21 +356,31 @@ export default function Calendario() {
         {
           text: 'Sim',
           style: 'destructive',
-          onPress: () => {
-            setAppointments(prev => {
-              const updatedDate = {
-                ...prev[date],
-                appointments: prev[date].appointments.filter(apt => apt.id !== appointmentId)
-              };
+          onPress: async () => {
+            try {
+              await api.delete(`/agendamentos/${appointmentId}`, {
+                data: { usuario_id: usuario.id }
+              });
+              
+              setAppointments(prev => {
+                const updatedDate = {
+                  ...prev[date],
+                  appointments: prev[date].appointments.filter(apt => apt.id !== appointmentId)
+                };
 
-              // Remove a data se não houver mais agendamentos
-              if (updatedDate.appointments.length === 0) {
-                const { [date]: removed, ...rest } = prev;
-                return rest;
-              }
+                if (updatedDate.appointments.length === 0) {
+                  const { [date]: removed, ...rest } = prev;
+                  return rest;
+                }
 
-              return { ...prev, [date]: updatedDate };
-            });
+                return { ...prev, [date]: updatedDate };
+              });
+              
+              Alert.alert('Sucesso', 'Agendamento cancelado com sucesso!');
+            } catch (error) {
+              console.error('Erro ao cancelar agendamento:', error);
+              Alert.alert('Erro', 'Não foi possível cancelar o agendamento');
+            }
           }
         }
       ]
@@ -147,8 +392,12 @@ export default function Calendario() {
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return '';
+    
     const date = new Date(dateString);
-    return date.toLocaleDateString('pt-BR', {
+    const adjustedDate = new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+    
+    return adjustedDate.toLocaleDateString('pt-BR', {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -158,14 +407,110 @@ export default function Calendario() {
 
   const markedDates = {
     ...Object.keys(appointments).reduce((acc, date) => {
-      acc[date] = appointments[date];
+      if (appointments[date]?.appointments?.length > 0) {
+        acc[date] = {
+          marked: true,
+          dotColor: '#FF6B6B'
+        };
+      }
       return acc;
     }, {}),
-    [selectedDate]: {
-      ...appointments[selectedDate],
-      selected: true,
-      selectedColor: '#B5E48C'
-    }
+    ...(selectedDate ? {
+      [selectedDate]: {
+        selected: true,
+        selectedColor: '#B5E48C',
+        selectedTextColor: '#000000'
+      }
+    } : {})
+  };
+
+  // FUNÇÃO RENDERIZADORA
+  const renderAppointmentCard = (appointment) => {
+    return (
+      <View key={appointment.id} style={styles.appointmentCard}>
+        <View style={styles.appointmentHeader}>
+          <Text style={styles.appointmentTitle}>{appointment.titulo || 'Sem título'}</Text>
+          <View style={styles.appointmentActions}>
+            {/* BOTÃO AVALIAR - APENAS PARA AGENDAMENTOS CONCLUÍDOS E TUTORES */}
+            {appointment.status === 'concluido' && usuario && usuario.tipo === 'pessoa_fisica' && (
+              <TouchableOpacity 
+                style={styles.avaliarButton}
+                onPress={() => handleAvaliarAgendamento(appointment)}
+              >
+                <Ionicons name="star" size={20} color="#ffffffff" />
+                <Text style={styles.avaliarButtonText}>Avaliar</Text>
+              </TouchableOpacity>
+            )}
+            
+            {/* BOTÃO ALTERAR STATUS - PARA TODOS OS USUÁRIOS */}
+            <TouchableOpacity 
+              style={styles.statusButton}
+              onPress={() => handleAlterarStatus(appointment)}
+            >
+              <Ionicons name="options-outline" size={20} color="#4A90E2" />
+              <Text style={styles.statusButtonText}>Status</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.deleteButton}
+              onPress={() => handleDeleteAppointment(selectedDate, appointment.id)}
+            >
+              <Ionicons name="trash-outline" size={20} color="#FF6B6B" />
+            </TouchableOpacity>
+          </View>
+        </View>
+        
+        <View style={styles.appointmentDetails}>
+          {appointment.time && (
+            <View style={styles.detailRow}>
+              <Ionicons name="time-outline" size={16} color="#666" />
+              <Text style={styles.detailText}>{appointment.time}</Text>
+            </View>
+          )}
+          
+          {appointment.petsitter_nome && (
+            <View style={styles.detailRow}>
+              <Ionicons name="person-outline" size={16} color="#666" />
+              <Text style={styles.detailText}>{appointment.petsitter_nome}</Text>
+            </View>
+          )}
+          
+          {appointment.observacoes && (
+            <View style={styles.detailRow}>
+              <Ionicons name="chatbubble-outline" size={16} color="#666" />
+              <Text style={styles.detailText}>{appointment.observacoes}</Text>
+            </View>
+          )}
+          
+          {appointment.valor && (
+            <View style={styles.detailRow}>
+              <Ionicons name="cash-outline" size={16} color="#666" />
+              <Text style={styles.detailText}>R$ {parseFloat(appointment.valor).toFixed(2).replace('.', ',')}</Text>
+            </View>
+          )}
+          
+          <View style={styles.detailRow}>
+            <Ionicons name="information-circle-outline" size={16} color="#666" />
+            <Text style={styles.detailText}>
+              Status: <Text style={{ fontWeight: 'bold', color: getStatusColor(appointment.status) }}>
+                {getStatusText(appointment.status)}
+              </Text>
+            </Text>
+          </View>
+        </View>
+        
+        {appointment.status && (
+          <View style={[
+            styles.statusIndicator,
+            { backgroundColor: getStatusColor(appointment.status) }
+          ]}>
+            <Text style={styles.statusText}>
+              {getStatusText(appointment.status)}
+            </Text>
+          </View>
+        )}
+      </View>
+    );
   };
 
   return (
@@ -184,7 +529,6 @@ export default function Calendario() {
           maxDate={'2025-12-31'}
           onDayPress={handleDayPress}
           markedDates={markedDates}
-          markingType={'multi-dot'}
           theme={{
             backgroundColor: '#FEFAF6',
             calendarBackground: '#FFF',
@@ -224,51 +568,7 @@ export default function Calendario() {
               </Text>
             </View>
           ) : (
-            getAppointmentsForSelectedDate().map((appointment, index) => (
-              <View key={appointment.id} style={styles.appointmentCard}>
-                <View style={styles.appointmentHeader}>
-                  <Text style={styles.appointmentTitle}>{appointment.title}</Text>
-                  <TouchableOpacity 
-                    onPress={() => handleDeleteAppointment(selectedDate, appointment.id)}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#FF6B6B" />
-                  </TouchableOpacity>
-                </View>
-                
-                <View style={styles.appointmentDetails}>
-                  <View style={styles.detailRow}>
-                    <Ionicons name="time-outline" size={16} color="#666" />
-                    <Text style={styles.detailText}>{appointment.time}</Text>
-                  </View>
-                  
-                  <View style={styles.detailRow}>
-                    <Ionicons name="person-outline" size={16} color="#666" />
-                    <Text style={styles.detailText}>{appointment.petSitter}</Text>
-                  </View>
-                  
-                  <View style={styles.detailRow}>
-                    <Ionicons name="paw-outline" size={16} color="#666" />
-                    <Text style={styles.detailText}>{appointment.service}</Text>
-                  </View>
-                  
-                  {appointment.notes && (
-                    <View style={styles.detailRow}>
-                      <Ionicons name="document-text-outline" size={16} color="#666" />
-                      <Text style={styles.detailText}>{appointment.notes}</Text>
-                    </View>
-                  )}
-                </View>
-                
-                <View style={[
-                  styles.statusIndicator,
-                  { backgroundColor: appointment.completed ? '#B5E48C' : '#FFC9A9' }
-                ]}>
-                  <Text style={styles.statusText}>
-                    {appointment.completed ? 'Concluído' : 'Agendado'}
-                  </Text>
-                </View>
-              </View>
-            ))
+            getAppointmentsForSelectedDate().map((appointment) => renderAppointmentCard(appointment))
           )}
         </ScrollView>
       </View>
@@ -297,8 +597,8 @@ export default function Calendario() {
                 <TextInput
                   style={styles.input}
                   placeholder="Ex: Passeio com o Thor"
-                  value={newAppointment.title}
-                  onChangeText={(text) => setNewAppointment(prev => ({ ...prev, title: text }))}
+                  value={newAppointment.titulo}
+                  onChangeText={(text) => setNewAppointment(prev => ({ ...prev, titulo: text }))}
                 />
               </View>
 
@@ -327,54 +627,35 @@ export default function Calendario() {
                 </ScrollView>
               </View>
 
+              {/* Seleção de Petsitter */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Petsitter *</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={styles.petSitterSlots}>
-                    {petSitters.map((sitter) => (
-                      <TouchableOpacity
-                        key={sitter}
-                        style={[
-                          styles.petSitterSlot,
-                          newAppointment.petSitter === sitter && styles.petSitterSlotSelected
-                        ]}
-                        onPress={() => setNewAppointment(prev => ({ ...prev, petSitter: sitter }))}
-                      >
-                        <Text style={[
-                          styles.petSitterSlotText,
-                          newAppointment.petSitter === sitter && styles.petSitterSlotTextSelected
-                        ]}>
-                          {sitter}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </ScrollView>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Serviço *</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={styles.serviceSlots}>
-                    {services.map((service) => (
-                      <TouchableOpacity
-                        key={service}
-                        style={[
-                          styles.serviceSlot,
-                          newAppointment.service === service && styles.serviceSlotSelected
-                        ]}
-                        onPress={() => setNewAppointment(prev => ({ ...prev, service }))}
-                      >
-                        <Text style={[
-                          styles.serviceSlotText,
-                          newAppointment.service === service && styles.serviceSlotTextSelected
-                        ]}>
-                          {service}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </ScrollView>
+                {petsitters.length === 0 ? (
+                  <Text style={styles.noDataText}>Nenhum petsitter disponível</Text>
+                ) : (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={styles.petSitterSlots}>
+                      {petsitters.map((sitter) => (
+                        <TouchableOpacity
+                          key={sitter.id}
+                          style={[
+                            styles.petSitterSlot,
+                            newAppointment.petsitter_id === sitter.id && styles.petSitterSlotSelected
+                          ]}
+                          onPress={() => setNewAppointment(prev => ({ ...prev, petsitter_id: sitter.id }))}
+                        >
+                          <Ionicons name="person-outline" size={16} color={newAppointment.petsitter_id === sitter.id ? '#333' : '#666'} />
+                          <Text style={[
+                            styles.petSitterSlotText,
+                            newAppointment.petsitter_id === sitter.id && styles.petSitterSlotTextSelected
+                          ]}>
+                            {sitter.name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </ScrollView>
+                )}
               </View>
 
               <View style={styles.inputGroup}>
@@ -384,9 +665,28 @@ export default function Calendario() {
                   placeholder="Alguma observação importante..."
                   multiline
                   numberOfLines={3}
-                  value={newAppointment.notes}
-                  onChangeText={(text) => setNewAppointment(prev => ({ ...prev, notes: text }))}
+                  value={newAppointment.observacoes}
+                  onChangeText={(text) => setNewAppointment(prev => ({ ...prev, observacoes: text }))}
                 />
+              </View>
+
+              {/* Campo de valor com vírgula */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Valor (R$) *</Text>
+                <View style={styles.valorContainer}>
+                  <Text style={styles.currencySymbol}>R$</Text>
+                  <TextInput
+                    style={[styles.input, styles.valorInput]}
+                    placeholder="50,00"
+                    keyboardType="numeric"
+                    value={newAppointment.valor}
+                    onChangeText={(text) => {
+                      const valorFormatado = formatarValor(text);
+                      setNewAppointment(prev => ({ ...prev, valor: valorFormatado }));
+                    }}
+                  />
+                </View>
+                <Text style={styles.valorHelper}>Use vírgula para centavos (ex: 50,00)</Text>
               </View>
             </ScrollView>
 
@@ -399,10 +699,79 @@ export default function Calendario() {
               </TouchableOpacity>
               
               <TouchableOpacity 
-                style={styles.confirmButton}
+                style={[styles.confirmButton, 
+                  (!newAppointment.titulo || !newAppointment.petsitter_id || !newAppointment.time || !newAppointment.valor) && 
+                  styles.confirmButtonDisabled]}
                 onPress={handleAddAppointment}
+                disabled={!newAppointment.titulo || !newAppointment.petsitter_id || !newAppointment.time || !newAppointment.valor}
               >
                 <Text style={styles.confirmButtonText}>Agendar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL: Alterar Status */}
+      <Modal
+        visible={showStatusModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowStatusModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                Alterar Status
+              </Text>
+              <TouchableOpacity onPress={() => setShowStatusModal(false)}>
+                <Ionicons name="close" size={24} color="#1E1E1E" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.statusModalBody}>
+              {selectedAppointment && (
+                <>
+                  <Text style={styles.statusAppointmentTitle}>
+                    {selectedAppointment.titulo}
+                  </Text>
+                  <Text style={styles.statusCurrent}>
+                    Status atual: <Text style={{ color: getStatusColor(selectedAppointment.status) }}>
+                      {getStatusText(selectedAppointment.status)}
+                    </Text>
+                  </Text>
+                  
+                  <Text style={styles.statusLabel}>Selecione o novo status:</Text>
+                  
+                  <ScrollView style={styles.statusOptionsContainer}>
+                    {statusOptions.map((status) => (
+                      <TouchableOpacity
+                        key={status.value}
+                        style={[
+                          styles.statusOption,
+                          { backgroundColor: status.color + '40' } // 40 = 25% de opacidade
+                        ]}
+                        onPress={() => handleAtualizarStatus(status.value)}
+                      >
+                        <View style={[styles.statusColorDot, { backgroundColor: status.color }]} />
+                        <Text style={styles.statusOptionText}>{status.label}</Text>
+                        {selectedAppointment.status === status.value && (
+                          <Ionicons name="checkmark-circle" size={20} color={status.color} />
+                        )}
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </>
+              )}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={styles.cancelButton}
+                onPress={() => setShowStatusModal(false)}
+              >
+                <Text style={styles.cancelButtonText}>Cancelar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -412,8 +781,31 @@ export default function Calendario() {
   );
 }
 
-import { TextInput } from 'react-native';
+// Funções auxiliares para status
+const getStatusColor = (status) => {
+  switch (status) {
+    case 'concluido': return '#B5E48C';
+    case 'cancelado': return '#FF6B6B';
+    case 'em_andamento': return '#4A90E2';
+    case 'confirmado': return '#FFC9A9';
+    case 'aguardando_exclusao': return '#FFA500';
+    default: return '#FFC9A9'; // agendado
+  }
+};
 
+const getStatusText = (status) => {
+  switch (status) {
+    case 'agendado': return 'Agendado';
+    case 'confirmado': return 'Confirmado';
+    case 'em_andamento': return 'Em Andamento';
+    case 'concluido': return 'Concluído';
+    case 'cancelado': return 'Cancelado';
+    case 'aguardando_exclusao': return 'Aguardando Exclusão';
+    default: return status || 'Agendado';
+  }
+};
+
+// Estilos
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -499,6 +891,43 @@ const styles = StyleSheet.create({
     color: '#1E1E1E',
     flex: 1,
   },
+  appointmentActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avaliarButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFD700',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginRight: 8,
+  },
+  avaliarButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E1E1E',
+    marginLeft: 4,
+  },
+  statusButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E3F2FD',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginRight: 8,
+  },
+  statusButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4A90E2',
+    marginLeft: 4,
+  },
+  deleteButton: {
+    padding: 4,
+  },
   appointmentDetails: {
     marginBottom: 12,
   },
@@ -511,11 +940,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
     marginLeft: 8,
+    flex: 1,
   },
   statusIndicator: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 6,
     borderRadius: 12,
   },
   statusText: {
@@ -551,6 +981,49 @@ const styles = StyleSheet.create({
   modalForm: {
     maxHeight: 400,
   },
+  statusModalBody: {
+    maxHeight: 400,
+  },
+  statusAppointmentTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1E1E1E',
+    marginBottom: 10,
+  },
+  statusCurrent: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 20,
+  },
+  statusLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E1E1E',
+    marginBottom: 12,
+  },
+  statusOptionsContainer: {
+    maxHeight: 300,
+  },
+  statusOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#EEE',
+  },
+  statusColorDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 12,
+  },
+  statusOptionText: {
+    fontSize: 16,
+    color: '#1E1E1E',
+    flex: 1,
+  },
   inputGroup: {
     marginBottom: 20,
   },
@@ -572,6 +1045,13 @@ const styles = StyleSheet.create({
     height: 80,
     textAlignVertical: 'top',
   },
+  noDataText: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    padding: 10,
+  },
   timeSlots: {
     flexDirection: 'row',
   },
@@ -581,6 +1061,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: '#F0F0F0',
     marginRight: 8,
+    minWidth: 70,
+    alignItems: 'center',
   },
   timeSlotSelected: {
     backgroundColor: '#FF6B6B',
@@ -602,6 +1084,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: '#F0F0F0',
     marginRight: 8,
+    alignItems: 'center',
+    flexDirection: 'row',
+    minWidth: 100,
+    justifyContent: 'center',
   },
   petSitterSlotSelected: {
     backgroundColor: '#B5E48C',
@@ -609,31 +1095,33 @@ const styles = StyleSheet.create({
   petSitterSlotText: {
     fontSize: 12,
     color: '#666',
+    marginLeft: 4,
   },
   petSitterSlotTextSelected: {
     color: '#1E1E1E',
     fontWeight: '600',
   },
-  serviceSlots: {
+  valorContainer: {
     flexDirection: 'row',
+    alignItems: 'center',
   },
-  serviceSlot: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: '#F0F0F0',
+  currencySymbol: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#666',
     marginRight: 8,
+    position: 'absolute',
+    left: 12,
+    zIndex: 1,
   },
-  serviceSlotSelected: {
-    backgroundColor: '#FFC9A9',
+  valorInput: {
+    paddingLeft: 40,
   },
-  serviceSlotText: {
+  valorHelper: {
     fontSize: 12,
     color: '#666',
-  },
-  serviceSlotTextSelected: {
-    color: '#1E1E1E',
-    fontWeight: '600',
+    marginTop: 4,
+    fontStyle: 'italic',
   },
   modalActions: {
     flexDirection: 'row',
@@ -661,9 +1149,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 8,
   },
+  confirmButtonDisabled: {
+    backgroundColor: '#FFB5B5',
+  },
   confirmButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: '#FFF',
-  },
+  }
 });

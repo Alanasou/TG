@@ -68,7 +68,7 @@ export default function FaleConosco() {
       email: 'denuncias@roledepet.com',
       descricao: 'Reportar problemas com usuários ou serviços',
       icone: 'warning',
-      cor: '#4ECDC4'
+      cor: '#aaa7a2ff'
     }
   ];
 

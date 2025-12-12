@@ -21,128 +21,32 @@ import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import Carousel from 'react-native-reanimated-carousel';
 import { useNavigation } from '@react-navigation/native';
 import { api } from '../../services/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
-// Componente da Sidebar de Notificações COMPLETO
-function NotificationSidebar({ isVisible, onClose, notifications }) {
-  const [pan] = useState(new Animated.Value(screenWidth));
-
-  React.useEffect(() => {
-    if (isVisible) {
-      Animated.timing(pan, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.timing(pan, {
-        toValue: screenWidth,
-        duration: 300,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [isVisible]);
-
-  const panResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderMove: (_, gestureState) => {
-      if (gestureState.dx > 0) {
-        pan.setValue(gestureState.dx);
-      }
-    },
-    onPanResponderRelease: (_, gestureState) => {
-      if (gestureState.dx > screenWidth / 3) {
-        onClose();
-      } else {
-        Animated.timing(pan, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }).start();
-      }
-    },
-  });
-
-  const renderNotification = ({ item }) => (
-    <TouchableOpacity style={styles.notificationItem}>
-      <View style={styles.notificationIcon}>
-        <Text style={styles.notificationIconText}>
-          {item.type === 'message' ? '💬' : 
-           item.type === 'system' ? '⚙️' : '🔔'}
-        </Text>
-      </View>
-      <View style={styles.notificationContent}>
-        <Text style={styles.notificationTitle}>{item.title}</Text>
-        <Text style={styles.notificationMessage}>{item.message}</Text>
-        <Text style={styles.notificationTime}>{item.time}</Text>
-      </View>
-      {item.unread && <View style={styles.unreadDot} />}
-    </TouchableOpacity>
-  );
-
-  if (!isVisible) return null;
-
-  return (
-    <>
-      <TouchableOpacity 
-        style={styles.overlay}
-        onPress={onClose}
-        activeOpacity={1}
-      />
-      <Animated.View 
-        style={[
-          styles.sidebar,
-          {
-            transform: [{ translateX: pan }]
-          }
-        ]}
-        {...panResponder.panHandlers}
-      >
-        <SafeAreaView style={styles.sidebarContent}>
-          <View style={styles.sidebarHeader}>
-            <Text style={styles.sidebarTitle}>Notificações</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Text style={styles.closeIcon}>×</Text>
-            </TouchableOpacity>
-          </View>
-
-          <FlatList
-            data={notifications}
-            renderItem={renderNotification}
-            keyExtractor={item => item.id}
-            style={styles.notificationsList}
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={
-              <View style={styles.emptyNotifications}>
-                <Text style={styles.emptyIcon}>🔔</Text>
-                <Text style={styles.emptyText}>Nenhuma notificação</Text>
-                <Text style={styles.emptySubtext}>Novas notificações aparecerão aqui</Text>
-              </View>
-            }
-          />
-
-          <View style={styles.sidebarFooter}>
-            <TouchableOpacity style={styles.footerButton}>
-              <Text style={styles.footerButtonText}>Marcar todas como lidas</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.footerButton}>
-              <Text style={styles.footerButtonText}>Limpar todas</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      </Animated.View>
-    </>
-  );
-}
 
 export default function TelaPrincipal() {
   const navigation = useNavigation();
   const carouselRef = useRef(null);
-  const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [petSitters, setPetSitters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [usuario, setUsuario] = useState(null);
+
+  // Buscar dados do usuário logado
+  const carregarUsuario = async () => {
+    try {
+      const usuarioSalvo = await AsyncStorage.getItem('usuario');
+      if (usuarioSalvo) {
+        const usuarioObj = JSON.parse(usuarioSalvo);
+        setUsuario(usuarioObj);
+        console.log('Usuário carregado:', usuarioObj.tipo);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar usuário:', error);
+    }
+  };
 
   // Buscar petsitters da API
   const fetchPetsitters = async () => {
@@ -173,36 +77,26 @@ export default function TelaPrincipal() {
   };
 
   useEffect(() => {
+    carregarUsuario();
     fetchPetsitters();
   }, []);
 
-  // Dados mockados - ajustar depois 
-  const notifications = [
-    {
-      id: '1',
-      type: 'message',
-      title: 'Nova mensagem',
-      message: 'Maria Silva enviou uma mensagem',
-      time: '2 min atrás',
-      unread: true
-    },
-    {
-      id: '2',
-      type: 'system',
-      title: 'Atualização do sistema',
-      message: 'Nova versão disponível',
-      time: '1 hora atrás',
-      unread: true
-    },
-    {
-      id: '3',
-      type: 'alert',
-      title: 'Lembrete importante',
-      message: 'Reunião em 30 minutos',
-      time: 'Ontem',
-      unread: false
-    },
-  ];
+  // Função para navegar para o perfil correto
+  const handlePerfilPress = () => {
+    if (!usuario) {
+      console.log('Usuário não carregado ainda');
+      Alert.alert('Atenção', 'Carregando informações do usuário...');
+      return;
+    }
+
+    console.log('Navegando para perfil do tipo:', usuario.tipo);
+    
+    if (usuario.tipo === 'profissional') {
+      navigation.navigate('PetsitterProfile');
+    } else {
+      navigation.navigate('UserProfile');
+    }
+  };
 
   const categories = [
     { icon: 'map', label: 'Passeio' },
@@ -232,9 +126,57 @@ export default function TelaPrincipal() {
     },
   ];
 
-  const unreadCount = notifications.filter(n => n.unread).length;
+// Atualização no renderSitterCard da TelaPrincipal
+const renderSitterCard = ({ item, index }) => {
+  const [isFavorito, setIsFavorito] = useState(false);
+  const [loadingFavorito, setLoadingFavorito] = useState(false);
 
-  const renderSitterCard = ({ item, index }) => (
+  useEffect(() => {
+    verificarFavorito();
+  }, [item.id]);
+
+  const verificarFavorito = async () => {
+    if (!usuario) return;
+    
+    try {
+      const response = await api.get(`/favoritos/verificar/${usuario.id}/${item.id}`);
+      setIsFavorito(response.data.isFavorito);
+    } catch (error) {
+      console.error('Erro ao verificar favorito:', error);
+    }
+  };
+
+  const toggleFavorito = async () => {
+    if (!usuario || loadingFavorito) return;
+    
+    setLoadingFavorito(true);
+    try {
+      if (isFavorito) {
+        // Remover favorito
+        await api.delete('/favoritos', {
+          data: {
+            tutor_id: usuario.id,
+            petsitter_id: item.id
+          }
+        });
+        setIsFavorito(false);
+      } else {
+        // Adicionar favorito
+        await api.post('/favoritos', {
+          tutor_id: usuario.id,
+          petsitter_id: item.id
+        });
+        setIsFavorito(true);
+      }
+    } catch (error) {
+      console.error('Erro ao atualizar favorito:', error);
+      Alert.alert('Erro', 'Não foi possível atualizar os favoritos');
+    } finally {
+      setLoadingFavorito(false);
+    }
+  };
+
+  return (
     <View style={styles.sitterCard}>
       <View style={styles.sitterImageContainer}>
         {item.foto ? (
@@ -251,14 +193,14 @@ export default function TelaPrincipal() {
       </View>
       
       <View style={styles.sitterInfo}>
-        <Text style={styles.sitterName}>{item.nome}</Text>
+        <Text style={styles.sitterName}>{item.name}</Text>
         
         <View style={styles.ratingContainer}>
           <View style={styles.rating}>
             <Ionicons name="star" size={14} color="#FFD700" />
-            <Text style={styles.ratingText}>{item.avaliacao_media || 4.5}</Text>
+            <Text style={styles.ratingText}>{item.rating || 4.5}</Text>
           </View>
-          <Text style={styles.reviews}>({item.total_avaliacoes || 128} reviews)</Text>
+          <Text style={styles.reviews}>({item.reviews_count || 128} reviews)</Text>
         </View>
         
         <View style={styles.specialtyContainer}>
@@ -280,11 +222,20 @@ export default function TelaPrincipal() {
         </TouchableOpacity>
       </View>
       
-      <TouchableOpacity style={styles.favoriteButton}>
-        <Ionicons name="heart-outline" size={20} color="#1E1E1E" />
+      <TouchableOpacity 
+        style={styles.favoriteButton}
+        onPress={toggleFavorito}
+        disabled={loadingFavorito}
+      >
+        <Ionicons 
+          name={isFavorito ? "heart" : "heart-outline"} 
+          size={20} 
+          color={isFavorito ? "#FF6B6B" : "#1E1E1E"} 
+        />
       </TouchableOpacity>
     </View>
   );
+};
 
   return (
     <SafeAreaView style={styles.container}>
@@ -308,26 +259,26 @@ export default function TelaPrincipal() {
       >
         {/* HEADER */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.navigate('Perfil')}>
-            <Ionicons name="person-circle-outline" size={36} color="#1E1E1E" />
+          <TouchableOpacity onPress={handlePerfilPress}>
+            <View style={styles.profileButton}>
+              <Ionicons name="person-circle-outline" size={36} color="#1E1E1E" />
+              {usuario && (
+                <View style={[
+                  styles.userBadge,
+                  usuario.tipo === 'profissional' ? styles.professionalBadge : styles.userBadgeStyle
+                ]}>
+                  <Text style={styles.badgeText}>
+                    {usuario.tipo === 'profissional' ? 'P' : 'U'}
+                  </Text>
+                </View>
+              )}
+            </View>
           </TouchableOpacity>
 
           <View style={styles.headerTextContainer}>
             <Text style={styles.hello}>Olá!</Text>
             <Text style={styles.subtitle}>Descubra produtos e serviços para seu pet</Text>
           </View>
-
-          <TouchableOpacity 
-            style={styles.bellButton}
-            onPress={() => setNotificationsVisible(true)}
-          >
-            <Ionicons name="notifications-outline" size={28} color="#1E1E1E" />
-            {unreadCount > 0 && (
-              <View style={styles.bellBadge}>
-                <Text style={styles.bellBadgeText}>{unreadCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
         </View>
 
         {/* SEARCH BAR */}
@@ -451,16 +402,9 @@ export default function TelaPrincipal() {
           )}
         </View>
 
-
+        {/* ESPAÇO EXTRA NO FINAL */}
         <View style={styles.bottomSpacer} />
       </ScrollView>
-
-      {/* Sidebar de Notificações */}
-      <NotificationSidebar
-        isVisible={notificationsVisible}
-        onClose={() => setNotificationsVisible(false)}
-        notifications={notifications}
-      />
     </SafeAreaView>
   );
 }
@@ -475,7 +419,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 30, 
+    paddingBottom: 30,
   },
   header: {
     flexDirection: 'row',
@@ -483,12 +427,38 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 20,
     paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'ios' ? 10 : 25, 
+    paddingTop: Platform.OS === 'ios' ? 10 : 25,
+  },
+  profileButton: {
+    position: 'relative',
+  },
+  userBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FEFAF6',
+  },
+  professionalBadge: {
+    backgroundColor: '#B5E48C',
+  },
+  userBadgeStyle: {
+    backgroundColor: '#FF6B6B',
+  },
+  badgeText: {
+    color: '#1E1E1E',
+    fontSize: 8,
+    fontWeight: 'bold',
   },
   headerTextContainer: {
-    alignItems: 'center',
-    flex: 1,
-    marginHorizontal: 12,
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
   },
   hello: {
     fontSize: 24,
@@ -502,27 +472,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     opacity: 0.7,
     fontWeight: '500',
-  },
-  bellButton: {
-    padding: 8,
-    position: 'relative',
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: '#FF6B6B',
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  bellBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: 'bold',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -641,7 +590,7 @@ const styles = StyleSheet.create({
     width: screenWidth,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 10, 
+    marginBottom: 10,
   },
   sitterCard: {
     backgroundColor: '#fff',
@@ -762,7 +711,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FFC9A9',
   },
- 
   loadingContainer: {
     height: 200,
     justifyContent: 'center',
@@ -865,48 +813,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     color: '#666666',
     fontWeight: 'bold',
-  },
-  notificationsList: {
-    flex: 1,
-  },
-  notificationItem: {
-    flexDirection: 'row',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-    backgroundColor: '#FFFFFF',
-    position: 'relative',
-  },
-  notificationIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#B5E48C',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  notificationIconText: {
-    fontSize: 16,
-  },
-  notificationContent: {
-    flex: 1,
-  },
-  notificationTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1E1E1E',
-    marginBottom: 2,
-  },
-  notificationMessage: {
-    fontSize: 12,
-    color: '#666666',
-    marginBottom: 4,
-    lineHeight: 16,
-  },
-  notificationTime: {
-    fontSize: 10,
-    color: '#999999',
   },
   unreadDot: {
     position: 'absolute',

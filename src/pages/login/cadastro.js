@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute } from '@react-navigation/native';
+import { api } from '../../services/api';
 
 export default function Cadastro() {
   const navigation = useNavigation();
@@ -136,10 +137,7 @@ export default function Cadastro() {
     setLoading(true);
 
     try {
-      const response = await fetch('http://192.168.0.103:3000/api/usuarios/cadastro', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await api.post('/usuarios/cadastro', {
           nome: nome.trim(),
           cpf_cnpj: cpfCnpj.replace(/\D/g, ''),
           email: email.trim().toLowerCase(),
@@ -147,14 +145,13 @@ export default function Cadastro() {
           senha: senha,
           tipo: tipo,
           categorias: tipo === 'profissional' ? categorias : null
-        }),
       });
 
-      const data = await response.json();
+      const data = response.data;
 
       console.log('Resposta da API:', data);
 
-      if (response.ok) {
+      if (response.status !== 200) {
         Alert.alert('Sucesso', 'Cadastro realizado com sucesso!');
         navigation.replace('Login', { tipo });
       } else {
