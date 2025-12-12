@@ -46,18 +46,18 @@ router.get('/busca', (req, res) => {
     `;
 
     const searchTerm = `%${q}%`;
-    const searchTermComVirgula = `%${q},%`; // Para buscar Passeio em listas
+    const searchTermComVirgula = `%${q},%`;
     
     console.log('📊 Executando busca melhorada...');
     
     db.query(query, [
-      searchTerm,           // nome LIKE '%passeio%'
-      searchTerm,           // servicos_offerecidos LIKE '%passeio%'  
-      searchTermComVirgula, // servicos_offerecidos LIKE '%passeio,%'
-      searchTerm,           // descricao LIKE '%passeio%'
-      searchTerm,           // endereco LIKE '%passeio%'
-      searchTerm,           // ORDER BY - servicos primeiro
-      searchTerm            // ORDER BY - nome depois
+      searchTerm,
+      searchTerm,  
+      searchTermComVirgula,
+      searchTerm,
+      searchTerm,
+      searchTerm,
+      searchTerm
     ], (err, results) => {
       if (err) {
         console.error('Erro na busca:', err);
@@ -68,11 +68,6 @@ router.get('/busca', (req, res) => {
       }
       
       console.log(`Encontrados ${results.length} resultados para "${q}"`);
-      
-      // Log dos resultados para debug
-      results.forEach(petsitter => {
-        console.log(`   - ${petsitter.nome}: ${petsitter.servicos}`);
-      });
       
       const petsittersFormatados = results.map(petsitter => ({
         id: petsitter.id.toString(),
