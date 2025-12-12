@@ -1,5 +1,4 @@
-// src/pages/perfis/PerfilPetsitter.js
-import React, { useState, useEffect } from 'react'; // Adicione useEffect
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,57 +10,158 @@ import {
   StatusBar,
   Alert,
   ActivityIndicator,
+  Share,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { api } from '../../services/api'; // Importar a API
+import { api } from '../../services/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function PerfilPetsitter() {
   const navigation = useNavigation();
   const route = useRoute();
   const { petsitterId } = route.params || {};
+
   const [petsitter, setPetsitter] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [servicos, setServicos] = useState([]);
+  const [usuario, setUsuario] = useState(null);
+  const [isFavorito, setIsFavorito] = useState(false);
+  const [favoritando, setFavoritando] = useState(false);
 
+  // Carregar usuário
   useEffect(() => {
-    if (petsitterId) {
-      carregarPerfilPetsitter();
-    }
+    const carregarUsuario = async () => {
+      try {
+        const usuarioSalvo = await AsyncStorage.getItem('usuario');
+        if (usuarioSalvo) {
+          setUsuario(JSON.parse(usuarioSalvo));
+        }
+      } catch (error) {
+        console.error('Erro ao carregar usuário:', error);
+      }
+    };
+    carregarUsuario();
+  }, []);
+
+  // Carregar perfil do petsitter
+  useEffect(() => {
+    const carregarPerfilPetsitter = async () => {
+      if (!petsitterId) return;
+      try {
+        setLoading(true);
+        const response = await api.get(`/perfil-publico/${petsitterId}`);
+        setPetsitter(response.data);
+      } catch (error) {
+        console.error('Erro ao carregar perfil:', error);
+        Alert.alert('Erro', 'Não foi possível carregar o perfil do petsitter');
+      } finally {
+        setLoading(false);
+      }
+    };
+    carregarPerfilPetsitter();
   }, [petsitterId]);
 
-  const carregarPerfilPetsitter = async () => {
+  // Verificar se é favorito
+  useEffect(() => {
+    const verificarFavorito = async () => {
+      if (!usuario || !petsitterId) return;
+      try {
+        const response = await api.get(`/favoritos/verificar/${usuario.id}/${petsitterId}`);
+        setIsFavorito(response.data.isFavorito);
+      } catch (error) {
+        console.error('Erro ao verificar favorito:', error);
+      }
+    };
+    verificarFavorito();
+  }, [usuario, petsitterId]);
+
+  const handleToggleFavorito = async () => {
+    if (!usuario || !usuario.id) {
+      Alert.alert('Atenção', 'Faça login para adicionar aos favoritos');
+      return;
+    }
+
     try {
-      setLoading(true);
-      // Buscar dados do petsitter
-      const response = await api.get(`/usuarios/petsitter/${petsitterId}`);
-      setPetsitter(response.data);
-      
-      // Buscar serviços oferecidos
-      const servicosResponse = await api.get(`/servicos/petsitter/${petsitterId}`);
-      setServicos(servicosResponse.data);
+      setFavoritando(true);
+      if (isFavorito) {
+        await api.delete('/favoritos', {
+          data: { tutor_id: usuario.id, petsitter_id: petsitterId },
+        });
+        setIsFavorito(false);
+        Alert.alert('Sucesso', 'Removido dos favoritos');
+      } else {
+        await api.post('/favoritos', {
+          tutor_id: usuario.id,
+          petsitter_id: petsitterId,
+        });
+        setIsFavorito(true);
+        Alert.alert('Sucesso', 'Adicionado aos favoritos');
+      }
     } catch (error) {
-      console.error('Erro ao carregar perfil:', error);
-      Alert.alert('Erro', 'Não foi possível carregar o perfil do petsitter');
+      console.error('Erro ao atualizar favorito:', error);
+      Alert.alert('Erro', 'Não foi possível atualizar os favoritos');
     } finally {
-      setLoading(false);
+      setFavoritando(false);
     }
   };
 
   const handleContact = () => {
-    navigation.navigate('Chat', { petsitter });
+    if (!usuario || !usuario.id) {
+      Alert.alert('Atenção', 'Faça login para entrar em contato');
+      return;
+    }
+
+    navigation.navigate('Chat', {
+      petsitter: {
+        id: petsitter.id,
+        nome: petsitter.nome,
+        foto: petsitter.foto_perfil,
+      },
+    });
   };
 
   const handleAgendar = () => {
-    navigation.navigate('Calendario', { petsitterSelecionado: petsitter });
+    if (!usuario || !usuario.id) {
+      Alert.alert('Atenção', 'Faça login para agendar um serviço');
+      return;
+    }
+
+    navigation.navigate('Calendario', {
+      petsitterSelecionado: {
+        id: petsitter.id,
+        nome: petsitter.nome,
+        petsitter_id: petsitter.id,
+      },
+    });
   };
 
-  const handleBack = () => {
-    navigation.goBack();
-  };
+  const handleBack = () => navigation.goBack();
 
   const handleVerAvaliacoes = () => {
-    navigation.navigate('Avaliacoes', { petsitterId: petsitter.id });
+    navigation.navigate('Avaliacoes', {
+      petsitterId: petsitter.id,
+      petsitterNome: petsitter.nome,
+    });
+  };
+
+  const handleCompartilhar = async () => {
+    try {
+      await Share.share({
+        message: `Confira o perfil do petsitter ${petsitter.nome} no App PetCare!\nLink: petcareapp://perfil-petsitter/${petsitter.id}`,
+        title: `Perfil do ${petsitter.nome}`,
+      });
+    } catch (error) {
+      console.error('Erro ao compartilhar:', error);
+    }
+  };
+
+  const handleLigar = () => {
+    if (petsitter.telefone) {
+      Linking.openURL(`tel:${petsitter.telefone}`);
+    } else {
+      Alert.alert('Informação', 'Telefone não disponível');
+    }
   };
 
   if (loading) {
@@ -76,102 +176,146 @@ export default function PerfilPetsitter() {
   if (!petsitter) {
     return (
       <View style={styles.container}>
-        <Text>Erro: Petsitter não encontrado</Text>
+        <Text>Petsitter não encontrado</Text>
       </View>
     );
   }
 
-  // Calcular rating médio
-  const ratingMedio = petsitter.avaliacoes?.length > 0 
-    ? (petsitter.avaliacoes.reduce((acc, av) => acc + av.nota, 0) / petsitter.avaliacoes.length).toFixed(1)
-    : '0.0';
+  const ratingMedio = petsitter.avaliacao_media?.toFixed(1) || '0.0';
+  const totalAvaliacoes = petsitter.total_avaliacoes || 0;
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FEFAF6" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={handleBack}>
           <Ionicons name="arrow-back" size={24} color="#1E1E1E" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Perfil do Petsitter</Text>
-        <View style={styles.headerSpacer} />
+        <TouchableOpacity style={styles.shareButton} onPress={handleCompartilhar}>
+          <Ionicons name="share-outline" size={24} color="#1E1E1E" />
+        </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Foto e Informações Básicas */}
         <View style={styles.profileSection}>
           <View style={styles.avatarContainer}>
-            {petsitter.foto ? (
-              <Image source={{ uri: petsitter.foto }} style={styles.avatar} />
+            {petsitter.foto_perfil ? (
+              <Image
+                source={{ uri: petsitter.foto_perfil }}
+                style={styles.avatar}
+                resizeMode="cover"
+              />
             ) : (
               <View style={styles.avatarPlaceholder}>
                 <Ionicons name="person" size={50} color="#999" />
               </View>
             )}
           </View>
-          
-          <Text style={styles.userName}>{petsitter.nome}</Text>
+
+          <View style={styles.nameContainer}>
+            <Text style={styles.userName}>{petsitter.nome}</Text>
+            {usuario && usuario.id === petsitter.id && (
+              <TouchableOpacity
+                style={styles.editProfileButton}
+                onPress={() => navigation.navigate('PetsitterProfile')}
+              >
+                <Ionicons name="pencil" size={16} color="#FFF" />
+                <Text style={styles.editProfileText}>Editar Perfil</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
           <Text style={styles.userLocation}>
             <Ionicons name="location-outline" size={16} color="#666" />
-            {petsitter.cidade && petsitter.estado 
-              ? `${petsitter.cidade}, ${petsitter.estado}`
-              : 'Localização não informada'
-            }
+            {petsitter.cidade && petsitter.estado
+              ? ` ${petsitter.cidade}, ${petsitter.estado}`
+              : ' Localização não informada'}
           </Text>
-          
+
           <View style={styles.ratingContainer}>
             <TouchableOpacity onPress={handleVerAvaliacoes} style={styles.ratingTouchable}>
               <Ionicons name="star" size={20} color="#FFD700" />
               <Text style={styles.ratingText}>{ratingMedio}</Text>
-              <Text style={styles.reviews}>({petsitter.avaliacoes?.length || 0} avaliações)</Text>
+              <Text style={styles.reviews}>({totalAvaliacoes} avaliações)</Text>
             </TouchableOpacity>
+          </View>
+
+          {usuario && usuario.id !== petsitter.id && (
+            <TouchableOpacity
+              style={[styles.favoritoButton, isFavorito && styles.favoritoButtonAtivo]}
+              onPress={handleToggleFavorito}
+              disabled={favoritando}
+            >
+              <Ionicons
+                name={isFavorito ? 'heart' : 'heart-outline'}
+                size={20}
+                color={isFavorito ? '#FFF' : '#666'}
+              />
+              <Text
+                style={[styles.favoritoButtonText, isFavorito && styles.favoritoButtonTextAtivo]}
+              >
+                {isFavorito ? 'Favorito' : 'Adicionar aos Favoritos'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Estatísticas */}
+        <View style={styles.statsSection}>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{petsitter.total_servicos_realizados || 0}</Text>
+            <Text style={styles.statLabel}>Serviços Realizados</Text>
+          </View>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{petsitter.total_seguidores || 0}</Text>
+            <Text style={styles.statLabel}>Seguidores</Text>
+          </View>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{petsitter.anos_experiencia || 0}</Text>
+            <Text style={styles.statLabel}>Anos de Experiência</Text>
           </View>
         </View>
 
         {/* Serviços */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Serviços Oferecidos</Text>
-          <View style={styles.servicosContainer}>
-            {servicos.length > 0 ? (
-              servicos.map((servico) => (
+        {petsitter.servicos?.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Serviços Oferecidos</Text>
+            <View style={styles.servicosContainer}>
+              {petsitter.servicos.map((servico) => (
                 <View key={servico.id} style={styles.servicoItem}>
                   <Ionicons name="checkmark-circle" size={16} color="#B5E48C" />
                   <Text style={styles.servicoText}>{servico.nome}</Text>
                   <Text style={styles.servicoPrice}>R$ {servico.preco_base}</Text>
                 </View>
-              ))
-            ) : (
-              <Text style={styles.noServicesText}>Nenhum serviço cadastrado</Text>
-            )}
-          </View>
-        </View>
-
-        {/* Descrição */}
-        {petsitter.descricao && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Sobre</Text>
-            <Text style={styles.descriptionText}>{petsitter.descricao}</Text>
+              ))}
+            </View>
           </View>
         )}
 
-        {/* Experiência */}
-        {petsitter.experiencia && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Experiência</Text>
-            <Text style={styles.descriptionText}>{petsitter.experiencia}</Text>
-          </View>
+        {/* Descrição, Experiência, Formação, Disponibilidade */}
+        {['descricao', 'experiencia', 'formacoes', 'disponibilidade'].map((campo) =>
+          petsitter[campo] ? (
+            <View key={campo} style={styles.section}>
+              <Text style={styles.sectionTitle}>
+                {campo.charAt(0).toUpperCase() + campo.slice(1)}
+              </Text>
+              <Text style={styles.descriptionText}>{petsitter[campo]}</Text>
+            </View>
+          ) : null
         )}
 
-        {/* Informações de Contato */}
+        {/* Contato */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Contato</Text>
           {petsitter.telefone && (
-            <View style={styles.contactItem}>
+            <TouchableOpacity style={styles.contactItem} onPress={handleLigar}>
               <Ionicons name="call-outline" size={20} color="#666" />
               <Text style={styles.contactText}>{petsitter.telefone}</Text>
-            </View>
+            </TouchableOpacity>
           )}
           {petsitter.email && (
             <View style={styles.contactItem}>
@@ -180,38 +324,24 @@ export default function PerfilPetsitter() {
             </View>
           )}
         </View>
-
-        {/* Estatísticas (Opcional) */}
-        <View style={styles.statsSection}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{petsitter.total_agendamentos || 0}</Text>
-            <Text style={styles.statLabel}>Serviços Realizados</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{petsitter.clientes_ativos || 0}</Text>
-            <Text style={styles.statLabel}>Clientes Ativos</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{petsitter.tempo_experiencia || '0'}</Text>
-            <Text style={styles.statLabel}>Anos de Experiência</Text>
-          </View>
-        </View>
       </ScrollView>
 
       {/* Botões Fixos */}
-      <View style={styles.footer}>
-        <View style={styles.footerButtons}>
-          <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
-            <Ionicons name="chatbubble-outline" size={20} color="#FFF" />
-            <Text style={styles.contactButtonText}>Entrar em Contato</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity style={styles.agendarButton} onPress={handleAgendar}>
-            <Ionicons name="calendar-outline" size={20} color="#FFF" />
-            <Text style={styles.agendarButtonText}>Agendar Serviço</Text>
-          </TouchableOpacity>
+      {usuario && usuario.id !== petsitter.id && (
+        <View style={styles.footer}>
+          <View style={styles.footerButtons}>
+            <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
+              <Ionicons name="chatbubble-outline" size={20} color="#FFF" />
+              <Text style={styles.contactButtonText}>Entrar em Contato</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.agendarButton} onPress={handleAgendar}>
+              <Ionicons name="calendar-outline" size={20} color="#FFF" />
+              <Text style={styles.agendarButtonText}>Agendar Serviço</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -250,8 +380,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#1E1E1E',
   },
-  headerSpacer: {
-    width: 40,
+  shareButton: {
+    padding: 8,
   },
   scrollView: {
     flex: 1,
@@ -289,12 +419,30 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: '#FFC9A9',
   },
+  nameContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
   userName: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#1E1E1E',
-    marginBottom: 6,
-    textAlign: 'center',
+    marginRight: 10,
+  },
+  editProfileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4A90E2',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  editProfileText: {
+    fontSize: 12,
+    color: '#FFF',
+    fontWeight: '600',
+    marginLeft: 4,
   },
   userLocation: {
     fontSize: 16,
@@ -306,6 +454,7 @@ const styles = StyleSheet.create({
   ratingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: 16,
   },
   ratingTouchable: {
     flexDirection: 'row',
@@ -322,6 +471,55 @@ const styles = StyleSheet.create({
   reviews: {
     fontSize: 14,
     color: '#666',
+  },
+  favoritoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0F0F0',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginTop: 8,
+  },
+  favoritoButtonAtivo: {
+    backgroundColor: '#FF6B6B',
+  },
+  favoritoButtonText: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  favoritoButtonTextAtivo: {
+    color: '#FFF',
+  },
+  statsSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    backgroundColor: '#FFF',
+    marginHorizontal: 16,
+    marginBottom: 16,
+    padding: 20,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#FF6B6B',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
   },
   section: {
     backgroundColor: '#FFF',
@@ -383,34 +581,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
     marginLeft: 12,
+    flex: 1,
   },
-  statsSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: '#FFF',
-    marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 20,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FF6B6B',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#666',
-    textAlign: 'center',
+  contactIcon: {
+    marginLeft: 8,
   },
   footer: {
     padding: 16,

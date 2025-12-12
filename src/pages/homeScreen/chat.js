@@ -28,7 +28,7 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
     
     // Atualizar conversas a cada 5 segundos
     const interval = setInterval(() => {
-      if (usuario) {
+      if (usuario?.id) {
         carregarConversas(usuario.id);
       }
     }, 5000);
@@ -43,6 +43,8 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
         const usuarioObj = JSON.parse(usuarioSalvo);
         setUsuario(usuarioObj);
         carregarConversas(usuarioObj.id);
+      } else {
+        setLoading(false);
       }
     } catch (error) {
       console.error('Erro ao carregar usuário:', error);
@@ -51,14 +53,16 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
   };
 
   const carregarConversas = async (usuarioId) => {
+    if (!usuarioId) return;
+    
     try {
-      const response = await api.post(`/chat/conversas/${usuarioId}`);
+      const response = await api.get(`/chat/conversas/${usuarioId}`);
       const data = response.data;
       
-      if (response.status !== 200) {
-        setConversas(data);
+      if (response.status === 200) {
+        setConversas(data || []);
       } else {
-        console.error('Erro ao carregar conversas:', data.error);
+        console.error('Erro ao carregar conversas:', data?.error);
       }
     } catch (error) {
       console.error('Erro de conexão ao carregar conversas:', error);
@@ -70,18 +74,25 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
   const formatarData = (dataString) => {
     if (!dataString) return '';
     
-    const data = new Date(dataString);
-    const agora = new Date();
-    const diffMs = agora - data;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
+    try {
+      const data = new Date(dataString);
+      if (isNaN(data.getTime())) return '';
+      
+      const agora = new Date();
+      const diffMs = agora - data;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMs / 3600000);
+      const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return 'Agora';
-    if (diffMins < 60) return `${diffMins}m`;
-    if (diffHours < 24) return `${diffHours}h`;
-    if (diffDays < 7) return `${diffDays}d`;
-    return data.toLocaleDateString('pt-BR');
+      if (diffMins < 1) return 'Agora';
+      if (diffMins < 60) return `${diffMins}m`;
+      if (diffHours < 24) return `${diffHours}h`;
+      if (diffDays < 7) return `${diffDays}d`;
+      return data.toLocaleDateString('pt-BR');
+    } catch (error) {
+      console.error('Erro ao formatar data:', error);
+      return '';
+    }
   };
 
   if (loading) {
@@ -97,11 +108,11 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       
-      {/* Header */}
+
       <View style={styles.listHeader}>
         <Text style={styles.listTitle}>Conversas</Text>
         <TouchableOpacity onPress={onNovaConversa} style={styles.novaConversaButton}>
-          <Ionicons name="add" size={24} color="#FF6B6B" />
+          <Ionicons name="add" size={28} color="#FF6B6B" />
         </TouchableOpacity>
       </View>
 
@@ -127,12 +138,14 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
             >
               <View style={styles.avatarPlaceholder}>
                 <Text style={styles.avatarText}>
-                  {item.outro_usuario_nome.split(' ').map(n => n[0]).join('').toUpperCase()}
+                  {item?.outro_usuario_nome?.split(' ').map(n => n[0]).join('').toUpperCase() || '?'}
                 </Text>
               </View>
               <View style={styles.conversaInfo}>
                 <View style={styles.conversaHeader}>
-                  <Text style={styles.conversaNome}>{item.outro_usuario_nome}</Text>
+                  <Text style={styles.conversaNome}>
+                    {item.outro_usuario_nome || 'Usuário'}
+                  </Text>
                   <Text style={styles.conversaTempo}>
                     {formatarData(item.ultima_mensagem_data)}
                   </Text>
@@ -153,7 +166,7 @@ function ConversasList({ onSelectConversa, onNovaConversa }) {
               </View>
             </TouchableOpacity>
           )}
-          keyExtractor={item => item.conversa_id.toString()}
+          keyExtractor={item => item.conversa_id?.toString() || Math.random().toString()}
           style={styles.conversasList}
           showsVerticalScrollIndicator={false}
           refreshing={loading}
@@ -183,7 +196,7 @@ const carregarUsuarios = async () => {
 
       console.log('Buscando usuários para ID:', usuarioObj.id);
 
-      const response = await api.post(`/chat/usuarios/${usuarioObj.id}`);
+      const response = await api.get(`/chat/usuarios/${usuarioObj.id}`);
       
       console.log('Status da resposta:', response.status);
       
@@ -191,7 +204,7 @@ const carregarUsuarios = async () => {
       
       console.log('Dados recebidos:', data);
       
-      if (response.status !== 200) {
+      if (response.status === 200) {
         if (data.length === 0) {
           console.log('Nenhum usuário encontrado no banco');
           Alert.alert(
@@ -199,18 +212,20 @@ const carregarUsuarios = async () => {
             'Cadastre outra conta para testar o chat'
           );
         }
-        setUsuarios(data);
+        setUsuarios(data || []);
       } else {
-        console.error('Erro do servidor:', data.error);
-        Alert.alert('Erro', data.error || 'Não foi possível carregar os usuários');
+        console.error('Erro do servidor:', data?.error);
+        Alert.alert('Erro', data?.error || 'Não foi possível carregar os usuários');
       }
     } else {
       console.error('Usuário não encontrado no AsyncStorage');
       Alert.alert('Erro', 'Usuário não autenticado');
+      setLoading(false);
     }
   } catch (error) {
     console.error('Erro ao carregar usuários:', error);
-    Alert.alert('Erro', 'Erro de conexão com o servidor: ' + error.message);
+    Alert.alert('Erro', 'Erro de conexão com o servidor: ' + (error.message || 'Desconhecido'));
+    setLoading(false);
   } finally {
     setLoading(false);
   }
@@ -218,13 +233,18 @@ const carregarUsuarios = async () => {
 
   const handleSelectUsuario = async (usuario) => {
     try {
+      if (!usuarioAtual?.id || !usuario?.id) {
+        Alert.alert('Erro', 'Usuário não encontrado');
+        return;
+      }
+
       // Verificar se já existe conversa
-      const response = await api.post(
+      const response = await api.get(
         `/chat/verificar-conversa/${usuarioAtual.id}/${usuario.id}`
       );
       const data = response.data;
 
-      if (response.status !== 200) {
+      if (response.status === 200) {
         onSelectUsuario({
           conversa_id: data.existe ? data.conversa_id : null,
           outro_usuario_id: usuario.id,
@@ -233,7 +253,7 @@ const carregarUsuarios = async () => {
           conversa_existente: data.existe
         });
       } else {
-        Alert.alert('Erro', data.error || 'Erro ao verificar conversa');
+        Alert.alert('Erro', data?.error || 'Erro ao verificar conversa');
       }
     } catch (error) {
       console.error('Erro ao verificar conversa:', error);
@@ -272,20 +292,20 @@ const carregarUsuarios = async () => {
             >
               <View style={styles.avatarPlaceholder}>
                 <Text style={styles.avatarText}>
-                  {item.nome.split(' ').map(n => n[0]).join('').toUpperCase()}
+                  {item?.nome?.split(' ').map(n => n[0]).join('').toUpperCase() || '?'}
                 </Text>
               </View>
               <View style={styles.usuarioInfo}>
-                <Text style={styles.usuarioNome}>{item.nome}</Text>
+                <Text style={styles.usuarioNome}>{item.nome || 'Usuário'}</Text>
                 <Text style={styles.usuarioTipo}>
                   {item.tipo === 'profissional' ? 'Profissional' : 'Pessoa Física'}
                 </Text>
-                <Text style={styles.usuarioEmail}>{item.email}</Text>
+                <Text style={styles.usuarioEmail}>{item.email || ''}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#999" />
             </TouchableOpacity>
           )}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={item => item?.id?.toString() || Math.random().toString()}
           style={styles.usuariosList}
           showsVerticalScrollIndicator={false}
         />
@@ -304,12 +324,14 @@ function ChatScreen({ conversa, onBack }) {
   const flatListRef = useRef(null);
 
   useEffect(() => {
-    carregarUsuarioEMensagens();
-    
-    // Polling para novas mensagens a cada 2 segundos
-    const interval = setInterval(carregarMensagens, 2000);
-    return () => clearInterval(interval);
-  }, [conversa.conversa_id]);
+    if (conversa) {
+      carregarUsuarioEMensagens();
+      
+      // Polling para novas mensagens a cada 2 segundos
+      const interval = setInterval(carregarMensagens, 2000);
+      return () => clearInterval(interval);
+    }
+  }, [conversa?.conversa_id]);
 
   const carregarUsuarioEMensagens = async () => {
     try {
@@ -318,6 +340,10 @@ function ChatScreen({ conversa, onBack }) {
         const usuarioObj = JSON.parse(usuarioSalvo);
         setUsuarioAtual(usuarioObj);
         await carregarMensagens(usuarioObj.id);
+      } else {
+        setLoading(false);
+        Alert.alert('Erro', 'Usuário não autenticado');
+        onBack();
       }
     } catch (error) {
       console.error('Erro ao carregar usuário:', error);
@@ -326,34 +352,32 @@ function ChatScreen({ conversa, onBack }) {
   };
 
   const carregarMensagens = async (usuarioId = usuarioAtual?.id) => {
-    if (!usuarioId) return;
+    if (!usuarioId || !conversa) return;
 
     try {
       let conversaId = conversa.conversa_id;
       
       // Se não tem conversa_id ainda, verificar se foi criada
       if (!conversaId && conversa.outro_usuario_id) {
-        const response = await api.post(
+        const response = await api.get(
           `/chat/verificar-conversa/${usuarioId}/${conversa.outro_usuario_id}`
         );
         const data = response.data;
         
         if (data.existe) {
           conversaId = data.conversa_id;
-          // Atualizar a conversa com o ID
-          conversa.conversa_id = conversaId;
         }
       }
 
       if (conversaId) {
-        const response = await api.post(
+        const response = await api.get(
           `/chat/mensagens/${conversaId}?usuarioAtualId=${usuarioId}`
         );
         const data = response.data;
         
-        if (response.status !== 200) {
-          setMensagens(data);
-          if (data.length > 0) {
+        if (response.status === 200) {
+          setMensagens(data || []);
+          if (data?.length > 0) {
             setTimeout(() => {
               flatListRef.current?.scrollToEnd({ animated: true });
             }, 100);
@@ -368,48 +392,64 @@ function ChatScreen({ conversa, onBack }) {
   };
 
   const enviarMensagem = async () => {
-    if (inputText.trim() === '' || !usuarioAtual || !conversa.outro_usuario_id) return;
+    if (inputText.trim() === '' || !usuarioAtual || !conversa?.outro_usuario_id) {
+      return;
+    }
 
     setEnviando(true);
 
     try {
-      const response = await fetch('/chat/enviar-mensagem', {
-          remetente_id: usuarioAtual.id,
-          destinatario_id: conversa.outro_usuario_id,
-          mensagem: inputText.trim()
+      const response = await api.post('/chat/enviar-mensagem', {
+        remetente_id: usuarioAtual.id,
+        destinatario_id: conversa.outro_usuario_id,
+        mensagem: inputText.trim()
       });
 
-      const data = response.data;
+      // Verifica se a resposta existe
+      if (response && response.data) {
+        const data = response.data;
+        
+        // Verifica se a requisição foi bem sucedida (status 200-299)
+        if (response.status >= 200 && response.status < 300 && data.mensagem) {
+          // Adiciona a mensagem enviada na tela
+          setMensagens(prev => [...prev, data.mensagem]);
+          setInputText('');
 
-      if (response.status !== 200) {
-        setMensagens(prev => [...prev, data.mensagem]);
-        setInputText('');
-        
-        // Atualizar conversa_id se for uma nova conversa
-        if (data.conversa_id && !conversa.conversa_id) {
-          conversa.conversa_id = data.conversa_id;
+          // Scroll automático para a última mensagem
+          setTimeout(() => {
+            flatListRef.current?.scrollToEnd({ animated: true });
+          }, 50);
+        } else {
+          console.warn('Não foi possível enviar a mensagem:', data);
+          Alert.alert('Erro', data?.error || 'Não foi possível enviar a mensagem');
         }
-        
-        setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 100);
       } else {
-        Alert.alert('Erro', data.error || 'Erro ao enviar mensagem');
+        console.warn('Resposta inválida do servidor');
+        Alert.alert('Erro', 'Resposta inválida do servidor');
       }
     } catch (error) {
       console.error('Erro ao enviar mensagem:', error);
-      Alert.alert('Erro', 'Erro de conexão com o servidor');
+      Alert.alert('Erro', 'Não foi possível enviar a mensagem. Verifique sua conexão.');
     } finally {
       setEnviando(false);
     }
   };
 
   const formatarHora = (dataString) => {
-    const data = new Date(dataString);
-    return data.toLocaleTimeString('pt-BR', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
+    if (!dataString) return '';
+    
+    try {
+      const data = new Date(dataString);
+      if (isNaN(data.getTime())) return '';
+      
+      return data.toLocaleTimeString('pt-BR', { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      });
+    } catch (error) {
+      console.error('Erro ao formatar hora:', error);
+      return '';
+    }
   };
 
   const renderMessage = ({ item }) => {
@@ -451,6 +491,26 @@ function ChatScreen({ conversa, onBack }) {
     );
   }
 
+  // Verificar se a conversa existe
+  if (!conversa) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
+            <TouchableOpacity style={styles.backButton} onPress={onBack}>
+              <Ionicons name="arrow-back" size={24} color="#FF6B6B" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Erro</Text>
+            <View style={styles.headerIcons} />
+          </View>
+        </View>
+        <View style={styles.welcomeContainer}>
+          <Text style={styles.welcomeText}>Conversa não encontrada</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
@@ -464,11 +524,11 @@ function ChatScreen({ conversa, onBack }) {
           <View style={styles.userInfo}>
             <View style={styles.avatarPlaceholder}>
               <Text style={styles.avatarText}>
-                {conversa.outro_usuario_nome.split(' ').map(n => n[0]).join('').toUpperCase()}
+                {conversa?.outro_usuario_nome?.split(' ').map(n => n[0]).join('').toUpperCase() || '?'}
               </Text>
             </View>
             <View style={styles.userText}>
-              <Text style={styles.userName}>{conversa.outro_usuario_nome}</Text>
+              <Text style={styles.userName}>{conversa.outro_usuario_nome || 'Usuário'}</Text>
               <Text style={styles.status}>
                 {conversa.outro_usuario_tipo === 'profissional' ? 'Profissional' : 'Online'}
               </Text>
@@ -478,16 +538,11 @@ function ChatScreen({ conversa, onBack }) {
         </View>
       </View>
 
-      {/* Chat Messages */}
-      <KeyboardAvoidingView 
-        style={styles.chatContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={90}
-      >
+      <View style={styles.chatContainer}>
         {!conversa.conversa_id ? (
           <View style={styles.welcomeContainer}>
             <Text style={styles.welcomeTitle}>
-              Conversa com {conversa.outro_usuario_nome}
+              Conversa com {conversa.outro_usuario_nome || 'Usuário'}
             </Text>
             <Text style={styles.welcomeText}>
               Envie uma mensagem para iniciar a conversa
@@ -498,43 +553,54 @@ function ChatScreen({ conversa, onBack }) {
             ref={flatListRef}
             data={mensagens}
             renderItem={renderMessage}
-            keyExtractor={item => item.id.toString()}
+            keyExtractor={item => item?.id?.toString() || Math.random().toString()}
             style={styles.messagesList}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.messagesContent}
+            ListEmptyComponent={
+              <View style={styles.welcomeContainer}>
+                <Text style={styles.welcomeText}>
+                  Nenhuma mensagem ainda. Envie a primeira mensagem!
+                </Text>
+              </View>
+            }
           />
         )}
 
-        {/* Input Area */}
-        <View style={styles.inputContainer}>
-          <View style={styles.inputWrapper}>
-            <TextInput
-              style={styles.textInput}
-              value={inputText}
-              onChangeText={setInputText}
-              placeholder="Digite sua mensagem..."
-              placeholderTextColor="#999999"
-              multiline
-              maxLength={500}
-              editable={!enviando}
-            />
-            <TouchableOpacity 
-              style={[
-                styles.sendButton,
-                (!inputText.trim() || enviando) && styles.sendButtonDisabled
-              ]}
-              onPress={enviarMensagem}
-              disabled={!inputText.trim() || enviando}
-            >
-              {enviando ? (
-                <ActivityIndicator size="small" color="#FFF" />
-              ) : (
-                <Ionicons name="send" size={20} color="#FFF" />
-              )}
-            </TouchableOpacity>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        >
+          <View style={styles.inputContainer}>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.textInput}
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder="Digite sua mensagem..."
+                placeholderTextColor="#999999"
+                multiline
+                maxLength={500}
+                editable={!enviando}
+              />
+              <TouchableOpacity 
+                style={[
+                  styles.sendButton,
+                  (!inputText.trim() || enviando) && styles.sendButtonDisabled
+                ]}
+                onPress={enviarMensagem}
+                disabled={!inputText.trim() || enviando}
+              >
+                {enviando ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Ionicons name="send" size={20} color="#FFF" />
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -545,8 +611,10 @@ export default function Chat() {
   const [conversaSelecionada, setConversaSelecionada] = useState(null);
 
   const handleSelectConversa = (conversa) => {
-    setConversaSelecionada(conversa);
-    setTelaAtual('chat');
+    if (conversa) {
+      setConversaSelecionada(conversa);
+      setTelaAtual('chat');
+    }
   };
 
   const handleNovaConversa = () => {
@@ -554,8 +622,10 @@ export default function Chat() {
   };
 
   const handleSelectUsuario = (conversa) => {
-    setConversaSelecionada(conversa);
-    setTelaAtual('chat');
+    if (conversa) {
+      setConversaSelecionada(conversa);
+      setTelaAtual('chat');
+    }
   };
 
   const handleVoltar = () => {
@@ -565,7 +635,6 @@ export default function Chat() {
     }
   };
 
-  // Renderizar tela atual
   if (telaAtual === 'chat' && conversaSelecionada) {
     return (
       <ChatScreen 
@@ -607,7 +676,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
   },
-  // Styles para Lista de Conversas
   listHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -616,16 +684,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#DDDDDD',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 16,
   },
   listTitle: {
-    fontSize: 20,
+    fontSize: 28,
     fontWeight: 'bold',
     color: '#1E1E1E',
   },
   novaConversaButton: {
-    padding: 8,
+    padding: 10,
+    marginTop: -5,
   },
   conversasList: {
     flex: 1,
@@ -726,14 +795,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 16,
   },
-  // Styles para Nova Conversa
   header: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#DDDDDD',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 16,
   },
   headerContent: {
     flexDirection: 'row',
@@ -745,7 +813,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: 'bold',
     color: '#1E1E1E',
     flex: 1,
@@ -784,7 +852,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#999',
   },
-  // Styles para Chat Individual
   userInfo: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -889,6 +956,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     padding: 16,
     paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 25 : 16,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#DDDDDD',

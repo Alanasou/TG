@@ -1,4 +1,3 @@
-// src/pages/perfis/PetsitterProfile.js
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -136,7 +135,7 @@ export default function PetsitterProfile({ navigation }) {
 
       if (!result.canceled) {
         setUserImage(result.assets[0].uri);
-        // TODO: Implementar upload da imagem para o backend
+
         const usuarioAtualizado = {
           ...usuario,
           foto_perfil: result.assets[0].uri
@@ -167,7 +166,7 @@ export default function PetsitterProfile({ navigation }) {
   const handleSalvarDadosPrivados = async () => {
     setLoading(true);
     try {
-      // TODO: Implementar atualização no backend
+
       const usuarioAtualizado = {
         ...usuario,
         ...dadosPrivados,
@@ -189,7 +188,7 @@ export default function PetsitterProfile({ navigation }) {
   const handleSalvarDadosPublicos = async () => {
     setLoading(true);
     try {
-      // TODO: Implementar atualização no backend
+
       const usuarioAtualizado = {
         ...usuario,
         ...dadosPublicos

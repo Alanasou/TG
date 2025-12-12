@@ -125,7 +125,7 @@ export default function FaleConosco() {
 
         {/* Informações de Atendimento */}
         <View style={styles.infoSection}>
-          <Text style={styles.infoTitle}>📅 Horário de Atendimento</Text>
+          <Text style={styles.infoTitle}>Horário de Atendimento</Text>
           <View style={styles.infoGrid}>
             <View style={styles.infoItem}>
               <Text style={styles.infoLabel}>Segunda a Sexta</Text>
@@ -148,7 +148,7 @@ export default function FaleConosco() {
 
         {/* Ações Rápidas */}
         <View style={styles.quickActions}>
-          <Text style={styles.quickActionsTitle}>⚡ Ações Rápidas</Text>
+          <Text style={styles.quickActionsTitle}>Ações Rápidas</Text>
           
           <TouchableOpacity 
             style={styles.quickActionButton}

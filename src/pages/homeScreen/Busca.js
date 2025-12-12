@@ -55,7 +55,6 @@ export default function Busca() {
     }
   };
 
-  // FUNÇÃO CORRIGIDA: Navegar para perfil privado do petsitter
   const renderPetsitter = ({ item }) => (
     <TouchableOpacity 
       style={styles.petsitterCard}

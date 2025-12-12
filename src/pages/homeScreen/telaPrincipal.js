@@ -290,7 +290,7 @@ const renderSitterCard = ({ item, index }) => {
           <Text style={styles.searchPlaceholder}>Buscar produtos, serviços...</Text>
         </TouchableOpacity>
 
-        {/* CATEGORIES */}
+        {/* CATEGORIAS */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Categorias</Text>
           <View style={styles.categoriesContainer}>

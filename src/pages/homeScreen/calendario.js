@@ -308,7 +308,7 @@ export default function Calendario() {
         tutor_id: usuario.id,
         petsitter_id: newAppointment.petsitter_id,
         titulo: newAppointment.titulo,
-        data_hora: dataHoraMySQL, // Formato MySQL: YYYY-MM-DD HH:MM:SS
+        data_hora: dataHoraMySQL,
         duracao: newAppointment.duracao || 60,
         observacoes: newAppointment.observacoes || '',
         valor: converterValorParaNumero(newAppointment.valor)
@@ -670,7 +670,7 @@ export default function Calendario() {
                 />
               </View>
 
-              {/* Campo de valor com vírgula */}
+              {/* Campo de valor numerico com vírgula */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Valor (R$) *</Text>
                 <View style={styles.valorContainer}>

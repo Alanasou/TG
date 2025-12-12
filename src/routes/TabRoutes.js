@@ -77,10 +77,10 @@ export default function TabRoutes() {
       />
 
       <Tab.Screen 
-        name="Calendário" 
+        name="Calendario" 
         component={CalendarioStack}
         options={{
-          tabBarLabel: 'Calendário',
+          tabBarLabel: 'Calendario',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons 
               name={focused ? "calendar" : "calendar-outline"} 

@@ -39,10 +39,10 @@ export default function SobreNos() {
           <Ionicons name="heart" size={32} color="#FFC9A9" />
           <Text style={styles.cardTitle}>Valores</Text>
           <View style={styles.valuesList}>
-            <Text style={styles.valueItem}>🤝 Confiança</Text>
-            <Text style={styles.valueItem}>❤️ Carinho</Text>
-            <Text style={styles.valueItem}>🔒 Segurança</Text>
-            <Text style={styles.valueItem}>💰 Acessibilidade</Text>
+            <Text style={styles.valueItem}>• Confiança</Text>
+            <Text style={styles.valueItem}>• Carinho</Text>
+            <Text style={styles.valueItem}>• Segurança</Text>
+            <Text style={styles.valueItem}>• Acessibilidade</Text>
           </View>
         </View>
 

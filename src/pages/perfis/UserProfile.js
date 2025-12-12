@@ -1,4 +1,3 @@
-// src/pages/perfis/UserProfile.js
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -219,7 +218,6 @@ const handleAdicionarPet = async () => {
   setLoading(true);
 
   try {
-    // 1️⃣ Enviar dados para o backend
     const response = await api.post("/pets", {
       body: JSON.stringify({
         tutor_id: usuario.id,
@@ -239,12 +237,10 @@ const handleAdicionarPet = async () => {
 
     const petIdCriado = data.id;
 
-    // 2️⃣ Se tiver foto, envia a foto agora
     if (novoPet.imagem) {
       await handleUploadPetPhoto(petIdCriado, novoPet.imagem);
     }
 
-    // 3️⃣ Atualiza lista local
     const novoPetSalvo = {
       ...novoPet,
       id: petIdCriado,
@@ -381,7 +377,7 @@ const handleAdicionarPet = async () => {
       <StatusBar barStyle="dark-content" backgroundColor="#FEFAF6" />
       
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* Header com Foto e Nome - IMAGEM MAIOR */}
+    
         <View style={styles.header}>
           <View style={styles.avatarContainer}>
             {userImage ? (

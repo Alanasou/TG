@@ -9,6 +9,7 @@ import {
   TextInput,
   Alert,
   Modal,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -23,6 +24,8 @@ export default function Configuracoes({ navigation }) {
   const [senhaAtual, setSenhaAtual] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     carregarUsuario();
@@ -34,53 +37,127 @@ export default function Configuracoes({ navigation }) {
       if (usuarioSalvo) {
         const usuarioObj = JSON.parse(usuarioSalvo);
         setUsuario(usuarioObj);
-        carregarConfiguracoes(usuarioObj.id);
+        await carregarConfiguracoes(usuarioObj.id);
+      } else {
+        Alert.alert('Erro', 'Usuário não autenticado');
+        navigation.goBack();
       }
     } catch (error) {
       console.error('Erro ao carregar usuário:', error);
       Alert.alert('Erro', 'Não foi possível carregar os dados do usuário');
+      setLoading(false);
     }
   };
 
   const carregarConfiguracoes = async (usuarioId) => {
     try {
-      const response = await api.post(`/configuracoes/${usuarioId}`);
-      if (response.status !== 200) {
+      setLoading(true);
+      
+      console.log(`Buscando configurações para usuário ${usuarioId}...`);
+      
+      // GET /api/configuracoes/:usuarioId
+      const response = await api.get(`/configuracoes/${usuarioId}`);
+      
+      console.log('Resposta da API:', response.data);
+      
+      if (response.status === 200 && response.data) {
         const data = response.data;
-        setNotifications(data.notificacoes_push);
-        setPromoNotifications(data.promocoes_ofertas);
-      } else {
-        console.log('Configurações não encontradas, usando padrões');
+        
+        // Se as configurações vierem como 0 ou 1 (inteiros), converta para boolean
+        setNotifications(data.notificacoes_push === 1 || data.notificacoes_push === true);
+        setPromoNotifications(data.promocoes_ofertas === 1 || data.promocoes_ofertas === true);
+        
+        console.log('Configurações carregadas:', {
+          notificacoes_push: data.notificacoes_push,
+          promocoes_ofertas: data.promocoes_ofertas
+        });
       }
     } catch (error) {
       console.error('Erro ao carregar configurações:', error);
+      console.log('Detalhes do erro:', {
+        status: error.response?.status,
+        data: error.response?.data
+      });
       
-      // Continua com os valores padrão
+      // Usar valores padrão se não conseguir carregar
+      Alert.alert(
+        'Aviso', 
+        'Não foi possível carregar as configurações. Usando valores padrão.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
   const salvarConfiguracoes = async () => {
+    if (!usuario) {
+      Alert.alert('Erro', 'Usuário não encontrado');
+      return;
+    }
+
+    setSaving(true);
     try {
-      if (!usuario) return;
-
-      const response = await api.post(`/configuracoes/${usuario.id}`, {
-          notificacoes_push: notifications,
-          promocoes_ofertas: promoNotifications
+      console.log('Salvando configurações:', {
+        usuario_id: usuario.id,
+        notificacoes_push: notifications,
+        promocoes_ofertas: promoNotifications
       });
-
-      const data = response.data;
-
-      if (response.status !== 200) {
+      
+      // Converter boolean para 1/0 para o banco (se necessário)
+      const notificacoesValue = notifications ? 1 : 0;
+      const promocoesValue = promoNotifications ? 1 : 0;
+      
+      // PUT /api/configuracoes/:usuarioId
+      const response = await api.put(`/configuracoes/${usuario.id}`, {
+        notificacoes_push: notificacoesValue,
+        promocoes_ofertas: promocoesValue
+      });
+      
+      console.log('Resposta do salvamento:', response.data);
+      
+      if (response.status === 200) {
         Alert.alert('Sucesso', 'Configurações salvas com sucesso!');
       } else {
-        Alert.alert('Erro', data.error || 'Erro ao salvar configurações');
+        Alert.alert('Erro', response.data?.error || 'Erro ao salvar configurações');
       }
     } catch (error) {
-      Alert.alert('Erro', 'Erro de conexão com o servidor');
+      console.error('Erro ao salvar configurações:', error);
+      console.log('Detalhes do erro:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        config: error.config
+      });
+      
+      if (error.response?.status === 404) {
+        Alert.alert(
+          'Erro', 
+          'Rota não encontrada. Verifique se o backend está rodando corretamente.'
+        );
+      } else if (error.response?.status === 500) {
+        Alert.alert(
+          'Erro do Servidor', 
+          'Erro interno no servidor. Tente novamente mais tarde.'
+        );
+      } else if (error.message.includes('Network Error')) {
+        Alert.alert(
+          'Erro de Conexão', 
+          'Verifique sua conexão com a internet e tente novamente.'
+        );
+      } else {
+        Alert.alert('Erro', 'Não foi possível salvar as configurações');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleChangePassword = async () => {
+    if (!usuario) {
+      Alert.alert('Erro', 'Usuário não encontrado');
+      return;
+    }
+
     if (!senhaAtual || !novaSenha || !confirmarSenha) {
       Alert.alert('Atenção', 'Preencha todos os campos');
       return;
@@ -96,60 +173,107 @@ export default function Configuracoes({ navigation }) {
       return;
     }
 
+    setSaving(true);
     try {
-      const response = await api.post(`/configuracoes/${usuario.id}/alterar-senha`, {
-          senha_atual: senhaAtual,
-          nova_senha: novaSenha,
-          confirmar_senha: confirmarSenha
+      console.log('Alterando senha para usuário:', usuario.id);
+      
+      // PUT /api/configuracoes/:usuarioId/alterar-senha
+      const response = await api.put(`/configuracoes/${usuario.id}/alterar-senha`, {
+        senha_atual: senhaAtual,
+        nova_senha: novaSenha,
+        confirmar_senha: confirmarSenha
       });
 
-      const data = response.data;
+      console.log('Resposta da alteração de senha:', response.data);
 
-      if (response.status !== 200) {
+      if (response.status === 200) {
         Alert.alert('Sucesso', 'Senha alterada com sucesso!');
         setSenhaAtual('');
         setNovaSenha('');
         setConfirmarSenha('');
       } else {
-        Alert.alert('Erro', data.error || 'Erro ao alterar senha');
+        Alert.alert('Erro', response.data?.error || 'Erro ao alterar senha');
       }
     } catch (error) {
-      Alert.alert('Erro', 'Erro de conexão com o servidor');
+      console.error('Erro ao alterar senha:', error);
+      console.log('Detalhes do erro:', error.response?.data);
+      
+      if (error.response?.status === 400) {
+        Alert.alert('Erro', error.response.data?.error || 'Dados inválidos');
+      } else if (error.response?.status === 401) {
+        Alert.alert('Erro', 'Senha atual incorreta');
+      } else if (error.response?.status === 404) {
+        Alert.alert('Erro', 'Usuário não encontrado');
+      } else {
+        Alert.alert('Erro', 'Erro de conexão com o servidor');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteAccount = async () => {
+    if (!usuario) {
+      Alert.alert('Erro', 'Usuário não encontrado');
+      return;
+    }
+
     if (!deletePassword) {
       Alert.alert('Atenção', 'Digite sua senha para confirmar');
       return;
     }
 
+    setSaving(true);
     try {
-      const response = await api.post(`/configuracoes/${usuario.id}`, {
-        data: { senha: deletePassword },
+      console.log('Excluindo conta do usuário:', usuario.id);
+      
+      // DELETE /api/configuracoes/:usuarioId
+      const response = await api.delete(`/configuracoes/${usuario.id}`, {
+        data: { senha: deletePassword }
       });
 
-      const data = response.data;
+      console.log('Resposta da exclusão:', response.data);
 
-      if (response.status !== 200) {
+      if (response.status === 200) {
         Alert.alert('Conta Excluída', 'Sua conta foi excluída com sucesso', [
           {
             text: 'OK',
-            onPress: () => {
-              // Limpar dados e navegar para login
-              AsyncStorage.removeItem('usuario');
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'IndexLogin' }],
-              });
+            onPress: async () => {
+              try {
+                // Limpar todos os dados do usuário
+                await AsyncStorage.removeItem('usuario');
+                await AsyncStorage.removeItem('token');
+                
+                // Navegar para tela de login
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: 'Login' }],
+                });
+              } catch (logoutError) {
+                console.error('Erro ao fazer logout:', logoutError);
+                navigation.navigate('Login');
+              }
             }
           }
         ]);
       } else {
-        Alert.alert('Erro', data.error || 'Erro ao excluir conta');
+        Alert.alert('Erro', response.data?.error || 'Erro ao excluir conta');
       }
     } catch (error) {
-      Alert.alert('Erro', 'Erro de conexão com o servidor');
+      console.error('Erro ao excluir conta:', error);
+      console.log('Detalhes do erro:', error.response?.data);
+      
+      if (error.response?.status === 401) {
+        Alert.alert('Erro', 'Senha incorreta');
+      } else if (error.response?.status === 404) {
+        Alert.alert('Erro', 'Usuário não encontrado');
+      } else {
+        Alert.alert('Erro', 'Erro de conexão com o servidor');
+      }
+    } finally {
+      setSaving(false);
+      setShowDeleteModal(false);
+      setDeletePassword('');
     }
   };
 
@@ -168,10 +292,11 @@ export default function Configuracoes({ navigation }) {
     );
   };
 
-  if (!usuario) {
+  if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <Text style={styles.loadingText}>Carregando...</Text>
+        <ActivityIndicator size="large" color="#FF6B6B" />
+        <Text style={styles.loadingText}>Carregando configurações...</Text>
       </View>
     );
   }
@@ -192,13 +317,15 @@ export default function Configuracoes({ navigation }) {
           secureTextEntry
           value={senhaAtual}
           onChangeText={setSenhaAtual}
+          editable={!saving}
         />
         <TextInput
           style={styles.input}
-          placeholder="Nova senha"
+          placeholder="Nova senha (mínimo 6 caracteres)"
           secureTextEntry
           value={novaSenha}
           onChangeText={setNovaSenha}
+          editable={!saving}
         />
         <TextInput
           style={styles.input}
@@ -206,9 +333,18 @@ export default function Configuracoes({ navigation }) {
           secureTextEntry
           value={confirmarSenha}
           onChangeText={setConfirmarSenha}
+          editable={!saving}
         />
-        <TouchableOpacity style={styles.changePasswordButton} onPress={handleChangePassword}>
-          <Text style={styles.changePasswordText}>Alterar Senha</Text>
+        <TouchableOpacity 
+          style={[styles.changePasswordButton, saving && styles.buttonDisabled]} 
+          onPress={handleChangePassword}
+          disabled={saving}
+        >
+          {saving ? (
+            <ActivityIndicator size="small" color="#1E1E1E" />
+          ) : (
+            <Text style={styles.changePasswordText}>Alterar Senha</Text>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -217,37 +353,57 @@ export default function Configuracoes({ navigation }) {
         <Text style={styles.sectionTitle}>Notificações</Text>
         
         <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Notificações Push</Text>
+          <View style={styles.switchLabelContainer}>
+            <Text style={styles.switchLabel}>Notificações Push</Text>
+            <Text style={styles.switchDescription}>Receber notificações de mensagens e agendamentos</Text>
+          </View>
           <Switch
             value={notifications}
             onValueChange={setNotifications}
             trackColor={{ false: '#767577', true: '#B5E48C' }}
             thumbColor={notifications ? '#FF6B6B' : '#f4f3f4'}
+            disabled={saving}
           />
         </View>
 
         <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Promoções e Ofertas</Text>
+          <View style={styles.switchLabelContainer}>
+            <Text style={styles.switchLabel}>Promoções e Ofertas</Text>
+            <Text style={styles.switchDescription}>Receber ofertas especiais e novidades</Text>
+          </View>
           <Switch
             value={promoNotifications}
             onValueChange={setPromoNotifications}
             trackColor={{ false: '#767577', true: '#B5E48C' }}
             thumbColor={promoNotifications ? '#FF6B6B' : '#f4f3f4'}
+            disabled={saving}
           />
         </View>
       </View>
 
       {/* Excluir Conta */}
       <View style={styles.section}>
-        <TouchableOpacity style={styles.deleteButton} onPress={confirmDelete}>
+        <TouchableOpacity 
+          style={[styles.deleteButton, saving && styles.buttonDisabled]} 
+          onPress={confirmDelete}
+          disabled={saving}
+        >
           <Ionicons name="trash-outline" size={20} color="#FFF" />
           <Text style={styles.deleteButtonText}>Excluir Conta</Text>
         </TouchableOpacity>
       </View>
 
       {/* Salvar Configurações */}
-      <TouchableOpacity style={styles.saveButton} onPress={salvarConfiguracoes}>
-        <Text style={styles.saveButtonText}>Salvar Configurações</Text>
+      <TouchableOpacity 
+        style={[styles.saveButton, saving && styles.buttonDisabled]} 
+        onPress={salvarConfiguracoes}
+        disabled={saving}
+      >
+        {saving ? (
+          <ActivityIndicator size="small" color="#1E1E1E" />
+        ) : (
+          <Text style={styles.saveButtonText}>Salvar Configurações</Text>
+        )}
       </TouchableOpacity>
 
       {/* Modal para confirmar exclusão */}
@@ -255,7 +411,7 @@ export default function Configuracoes({ navigation }) {
         visible={showDeleteModal}
         animationType="slide"
         transparent={true}
-        onRequestClose={() => setShowDeleteModal(false)}
+        onRequestClose={() => !saving && setShowDeleteModal(false)}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
@@ -269,19 +425,26 @@ export default function Configuracoes({ navigation }) {
               secureTextEntry
               value={deletePassword}
               onChangeText={setDeletePassword}
+              editable={!saving}
             />
             <View style={styles.modalActions}>
               <TouchableOpacity 
-                style={styles.modalCancelButton}
+                style={[styles.modalCancelButton, saving && styles.buttonDisabled]}
                 onPress={() => setShowDeleteModal(false)}
+                disabled={saving}
               >
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity 
-                style={styles.modalConfirmButton}
+                style={[styles.modalConfirmButton, saving && styles.buttonDisabled]}
                 onPress={handleDeleteAccount}
+                disabled={saving}
               >
-                <Text style={styles.modalConfirmText}>Excluir</Text>
+                {saving ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={styles.modalConfirmText}>Excluir</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -305,6 +468,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 16,
     color: '#666',
+    marginTop: 12,
   },
   header: {
     padding: 20,
@@ -370,11 +534,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 20,
+  },
+  switchLabelContainer: {
+    flex: 1,
+    marginRight: 16,
   },
   switchLabel: {
     fontSize: 16,
     color: '#1E1E1E',
+    marginBottom: 4,
+  },
+  switchDescription: {
+    fontSize: 12,
+    color: '#666',
+    lineHeight: 16,
   },
   deleteButton: {
     flexDirection: 'row',
@@ -402,6 +576,9 @@ const styles = StyleSheet.create({
     color: '#1E1E1E',
     fontWeight: 'bold',
     fontSize: 18,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   modalOverlay: {
     flex: 1,

@@ -98,7 +98,6 @@ export default function Favoritos() {
     );
   };
 
-  // FUNÇÃO CORRIGIDA: Navegar para perfil privado do petsitter
   const handlePetSitterPress = (petSitter) => {
     if (usuario && usuario.tipo === 'pessoa_fisica') {
       navigation.navigate('PetsitterProfile', { petsitterId: petSitter.id });
